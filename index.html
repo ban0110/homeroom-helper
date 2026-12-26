@@ -101,6 +101,19 @@ dialog p{margin:0 0 10px;white-space:pre-line}
 .wide{width:min(900px,96vw)}
 .paper{background:var(--soft);border-radius:8px;padding:12px;text-align:center;margin-top:12px;max-height:52vh;overflow:auto}
 .paper img{max-width:100%;max-height:48vh;border:1px solid var(--line);margin:0 4px}
+.steps{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.6fr);gap:16px}
+.step .note{margin:10px 0 0}
+.tabs{display:flex;flex-wrap:wrap;border-bottom:1.5px solid var(--line);margin-bottom:12px}
+.tabs button{border:0;border-bottom:4px solid transparent;border-radius:0;background:none;padding:6px 16px;color:var(--sub)}
+.tabs button:hover{background:var(--soft)}
+.tabs button[aria-pressed=true]{border-bottom-color:var(--main);color:var(--main);font-weight:700}
+.head{display:flex;flex-wrap:wrap;gap:8px 16px;justify-content:space-between;align-items:center;margin-bottom:12px}
+.head h2{margin:0;flex:1;text-align:center}
+.end{margin-left:auto}
+.res>.bar{margin-bottom:12px}
+#page>.bar{justify-content:flex-end}
+.hint{background:var(--soft);border-radius:8px;padding:6px 12px;color:var(--ink)}
+@media(max-width:860px){.steps{grid-template-columns:minmax(0,1fr)}}
 #print{display:none}
 @media(max-width:1000px){
  .work.with{grid-template-columns:minmax(0,1fr)}
@@ -146,6 +159,7 @@ dialog p{margin:0 0 10px;white-space:pre-line}
         </div>
         <button id="newCls">새 학급 만들기</button>
         <button id="delCls">이 학급 지우기</button>
+        <button id="demo">연습용 학급 열기</button>
       </div>
       <p class="err" id="clsErr" role="alert"></p>
     </section>
@@ -174,7 +188,9 @@ dialog p{margin:0 0 10px;white-space:pre-line}
   </section>
   <section id="none" class="empty">
     <h2>먼저 학급을 만들어 주세요</h2>
-    <button class="main" id="first">새 학급 만들기</button>
+    <p><button class="main" id="first">새 학급 만들기</button></p>
+    <p><button id="demo2">연습용 학급 열기</button></p>
+    <p class="note">가상 학생 30명으로 모든 기능을 써 볼 수 있습니다.</p>
   </section>
 </main>
 <main id="page" hidden></main>
@@ -298,7 +314,8 @@ function render() {
   const c = cur();
   $('clsBox').hidden = $('roster').hidden = !c;
   $('none').hidden = !!c;
-  $('newCls').hidden = $('delCls').hidden = !c;
+  $('newCls').hidden = $('delCls').hidden = $('demo').hidden = !c;
+  $('newCls').closest('section').hidden = !c && !db.classes.length;
   $('exp').disabled = !c;
   $('clsErr').textContent = $('stErr').textContent = '';
   if (!c) return;
@@ -406,6 +423,20 @@ async function makeCls() {
   render();
 }
 
+/* 가상 학생 30명이 든 '연습' 학급. 실제 학급과 따로 두며, 이미 있으면 그것을 연다. 결번(7번)도 하나 있다 */
+const DEMO = '가온 나래 다솜 라온 마루 바다 새별 아라 하람 하늘 가람 노을 다온 라미 미르 보람 샛별 아름 자람 초롱 한결 한별 해솔 도담 은솔 이든 슬기 윤슬 너울 푸른솔'.split(' ');
+function openDemo() {
+  const year = cur() ? cur().year : new Date().getFullYear(), sem = cur() ? cur().sem : 1;
+  let c = db.classes.find(k => k.cls === '연습');
+  if (!c) {
+    c = { id: newId(), year, sem, cls: '연습', students: DEMO.map((name, i) => ({ id: newId(), no: i < 6 ? i + 1 : i + 2, name })) };
+    db.classes.push(c);
+  }
+  db.current = c.id;
+  save();
+  render();
+  toast('연습용 학급을 열었습니다. 다 쓰면 [이 학급 지우기]로 지우세요.');
+}
 async function deleteCls() {
   const c = cur();
   if (!await openDialog({
@@ -793,7 +824,7 @@ function fixOpts(v) {
 }
 
 /* ───────── 화면 공통 ───────── */
-let tab = 'base', sel = '', panelOn = false;
+let tab = 'base', sel = '', fixing = false, folded = false;
 const step = {};
 const full = s => `${s.no}번 ${s.name}`;
 const label = s => [db.opts.no && s.no, db.opts.name && s.name].filter(Boolean).join(' ');
@@ -801,9 +832,9 @@ const stu = (c, id) => c.students.find(s => s.id === id);
 const btn = (text, onclick, cls = '', more = {}) => el('button', { type: 'button', textContent: text, onclick, className: cls, ...more });
 const keyed = (e, k) => { e.dataset.k = k; return e; };
 const act = fn => { fn(cur()); save(); render(); };
-const curPick = (c, k) => panelOn ? c.draw[k].cur : '';
+const curPick = (c, k) => !fixing && methodOf(c, k) === 'pick' ? c.draw[k].cur : '';
 
-function go(t) { tab = t; sel = ''; panelOn = false; render(); scrollTo(0, 0); }
+function go(t) { tab = t; sel = ''; fixing = folded = false; render(); scrollTo(0, 0); }
 function showPage() {
   for (const b of document.querySelectorAll('nav button')) {
     if (b.dataset.tab === tab) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current');
@@ -835,44 +866,54 @@ function showOpts() {
     return el('label', { className: 'chk' }, i, p === 'no' ? '번호 표시' : '이름 표시');
   });
 }
-/* 배정 단추들: 세 기능이 같이 쓴다 */
-function fillButtons(c, k) {
-  const guard = fn => () => { const m = blocked(c, k); if (m) toast(m); else fn(); };
-  const movable = c.students.some(s => placeOf(c, k, s.id) && !(k === 'seat' && isFixed(c, s.id)));
-  const word = k === 'seat' ? '배치' : '배정';
-  return [
-    keyed(btn(movable ? `남은 학생 무작위 ${word}` : `무작위 ${word}`, guard(() => {
-      if (!unplaced(c, k).length) { toast(`모두 ${word}되어 있습니다.`); return; }
-      sel = '';
-      act(x => randomFill(x, k));
-    }), 'main'), 'rand'),
-    k === 'seat' && keyed(btn('번호순 배치', guard(() => askOrder(movable))), 'order'),
-    movable && keyed(btn('전체 다시 섞기', guard(async () => {
-      if (!await openDialog({ title: '전체 다시 섞기', body: k === 'seat' ? '고정한 자리만 두고 모두 다시 섞을까요?' : '지금 배정을 지우고 모두 다시 섞을까요?', ok: '다시 섞기' })) return;
-      sel = '';
-      act(x => randomFill(x, k, true));
-    })), 'again'),
-    movable && keyed(btn('모두 비우기', () => clearAll(k)), 'clear'),
-    keyed(btn(panelOn ? '번호 뽑기 닫기' : '번호 뽑기 띄우기', () => { panelOn = !panelOn; sel = ''; render(); if (panelOn) toResult(); }, panelOn ? 'on' : ''), 'panel'),
-    keyed(btn('인쇄·저장', () => output(k)), 'out')
-  ].filter(Boolean);
+/* 배정 방법: 고른 방법에 필요한 단추만 보인다 */
+const method = {};
+const methodOf = (c, k) => method[k] || (c.draw[k].cur || c.draw[k].queue.length ? 'pick' : 'random');
+let orderWay = 'window';
+const ORDER = {
+  window: '창문 쪽 세로줄의 맨 앞에서 시작해 뒤로 앉고, 다음 줄로 넘어갑니다.',
+  desk: '맨 앞줄의 창문 쪽에서 시작해 옆으로 앉고, 뒷줄로 넘어갑니다.'
+};
+const box = (title, ...inner) => el('section', { className: 'step' }, el('h2', { textContent: title }), ...inner);
+const row = (...inner) => el('div', { className: 'bar' }, ...inner);
+const outBtn = k => keyed(btn('인쇄·저장', () => output(k)), 'out');
+
+function methodBox(c, k) {
+  const now = methodOf(c, k), seat = k === 'seat';
+  const list = [['random', '무작위'], ...(seat ? [['order', '번호순']] : []), ['pick', '학생이 직접 선택']];
+  const tabs = el('div', { className: 'tabs' }, ...list.map(([v, t]) => {
+    const b = keyed(btn(t, () => { method[k] = v; sel = ''; fixing = folded = false; render(); }), 'm-' + v);
+    b.setAttribute('aria-pressed', v === now);
+    return b;
+  }));
+  return box(seat ? '2. 배치 방법' : '2. 배정 방법', tabs, ...methodBody(c, k, now));
 }
-async function askOrder(movable) {
-  const how = {
-    window: '창문 쪽 세로줄의 맨 앞에서 시작해 뒤로 앉고, 다음 줄로 넘어갑니다.',
-    desk: '교탁과 가까운 맨 앞줄의 창문 쪽에서 시작해 옆으로 앉고, 뒷줄로 넘어갑니다.'
-  };
-  const note = el('p', { className: 'note', textContent: how.window, ariaLive: 'polite' });
-  const way = el('select', { onchange: () => { note.textContent = how[way.value]; } },
-    el('option', { value: 'window', textContent: '창문부터' }), el('option', { value: 'desk', textContent: '교탁부터' }));
-  const ok = await openDialog({
-    title: '번호순 배치', ok: '배치',
-    body: [el('label', {}, '앉는 순서', way), note, el('p', { className: 'note', textContent: '창문은 학생이 교탁을 볼 때 왼쪽입니다.' }),
-      ...(movable ? [el('p', { className: 'note', textContent: '고정한 자리만 두고 지금 배치를 바꿉니다.' })] : [])]
-  });
-  if (!ok) return;
-  sel = '';
-  act(c => orderFill(c, way.value));
+function methodBody(c, k, now) {
+  const stop = blocked(c, k), seat = k === 'seat', word = seat ? '배치' : '배정';
+  const note = t => el('p', { className: 'note', textContent: t });
+  if (stop) return [note(stop)];
+  const left = unplaced(c, k).length, movable = c.students.some(s => placeOf(c, k, s.id) && !(seat && isFixed(c, s.id)));
+  if (now === 'pick') return [note(left ? `번호를 뽑으면 그 학생이 ${josa(KIND[k].pick, '을', '를')} 고릅니다.`
+    : `모두 ${word}되어 있습니다. 학생이 새로 고르게 하려면 [모두 비우기]를 먼저 누르세요.`)];
+  if (!left && !movable) return [note('모든 학생의 자리가 고정되어 있습니다.')];
+  const run = fn => () => { sel = ''; fixing = false; act(fn); };
+  if (now === 'order') return [row(
+    select('앉는 순서', orderWay, [['window', '창문부터'], ['desk', '교탁부터']], v => { orderWay = v; render(); }, 'way'),
+    keyed(btn('번호순으로 배치', async () => {
+      if (movable && !await openDialog({ title: '번호순 배치', body: '고정한 자리만 두고 지금 배치를 번호순으로 바꿀까요?', ok: '바꾸기' })) return;
+      run(x => orderFill(x, orderWay))();
+    }, 'main'), 'order')), note(ORDER[orderWay] + ' 창문은 학생이 교탁을 볼 때 왼쪽입니다.')];
+  return [row(
+    left ? keyed(btn(movable ? `남은 학생 ${left}명 ${word}` : `무작위로 ${word}`, run(x => randomFill(x, k)), 'main'), 'rand') : '',
+    movable ? keyed(btn('전체 다시 섞기', async () => {
+      if (await openDialog({ title: '전체 다시 섞기', body: seat ? '고정한 자리만 두고 모두 다시 섞을까요?' : '지금 배정을 지우고 모두 다시 섞을까요?', ok: '다시 섞기' })) run(x => randomFill(x, k, true))();
+    }, left ? '' : 'main'), 'again') : '')];
+}
+/* 뽑힌 학생이 고르는 동안에는 설정을 접어 결과를 크게 보인다 */
+function foldedBar(c, k) {
+  const d = c.draw[k];
+  if (!folded || methodOf(c, k) !== 'pick' || !(d.cur || d.queue.length || d.hold.length || pool(c, k).length)) { folded = false; return null; }
+  return row(keyed(btn('설정 펼치기', () => { folded = false; render(); }), 'unfold'));
 }
 async function clearAll(k) {
   const i = el('input', { type: 'checkbox', checked: true });
@@ -896,6 +937,11 @@ function lockMsg(c, k, ...who) {
 function tapStudent(c, k, id) {
   if (curPick(c, k)) { toast(`뽑힌 학생이 ${josa(KIND[k].pick, '을', '를')} 고르거나 보류한 뒤에 옮길 수 있습니다.`); return; }
   const a = sel && placeOf(c, k, sel), b = placeOf(c, k, id);
+  if (fixing && b) {
+    sel = '';
+    act(x => { x.seat.fixed = isFixed(x, id) ? x.seat.fixed.filter(i => i !== id) : [...x.seat.fixed, id]; });
+    return;
+  }
   if (!sel || (sel !== id && !a && !b)) sel = id;
   else if (sel === id) sel = '';
   else {
@@ -922,22 +968,25 @@ async function tapPlace(k, place, name) {
   if (!sel || !open(c) || lockMsg(c, k, sel)) return;
   const who = sel, first = !placeOf(c, k, who);
   /* 처음 앉힌 학생은 바로 고정할 수 있게 고른 채로 둔다 */
-  if (!(k === 'seat' && first)) sel = '';
-  act(x => setPlace(x, k, who, place));
+  if (fixing || !(k === 'seat' && first)) sel = '';
+  act(x => { setPlace(x, k, who, place); if (fixing) x.seat.fixed.push(who); });
 }
 function hintBar(c, k) {
   const now = curPick(c, k), box = el('div', { className: 'hint' });
   const s = stu(c, now || sel);
   if (now) box.append(el('b', { textContent: full(s) }), `학생이 고를 차례입니다. ${k === 'seat' ? '빈자리를' : '[이 ' + KIND[k].pick + ' 선택]을'} 누르세요.`);
+  else if (fixing) box.append(...(sel ? [el('b', { textContent: full(s) }), '학생을 앉힐 자리를 누르세요.']
+    : [unplaced(c, k).length ? '앉아 있는 학생을 누르면 바로 고정됩니다. 아직 자리가 없는 학생은 아래에서 이름을 누른 뒤 자리를 누르세요.' : '고정할 학생을 누르세요. 다시 누르면 풀립니다.']));
   else if (sel) {
     const at = placeOf(c, k, sel);
     box.append(el('b', { textContent: full(s) }), k === 'seat' ? '옮길 자리나 바꿀 학생을 누르세요.' : `옮길 ${KIND[k].pick}이나 바꿀 학생을 누르세요.`);
-    if (k === 'seat' && at) box.append(isFixed(c, sel)
-      ? keyed(btn('고정 풀기', () => act(x => { x.seat.fixed = x.seat.fixed.filter(i => i !== sel); })), 'fix')
-      : keyed(btn('자리 고정', () => act(x => { x.seat.fixed.push(sel); })), 'fix'));
+    if (k === 'seat' && at) box.append(keyed(isFixed(c, sel)
+      ? btn('고정 풀기', () => act(x => { x.seat.fixed = x.seat.fixed.filter(i => i !== sel); }))
+      : btn('자리 고정', () => act(x => { x.seat.fixed.push(sel); })), 'fix'));
     if (at) box.append(btn('배정 취소', () => { if (lockMsg(c, k, sel)) return; const id = sel; sel = ''; act(x => setPlace(x, k, id, '')); }));
     box.append(btn('선택 해제', () => { sel = ''; render(); }));
-  } else if (c.students.length) box.append(k === 'seat' ? '학생을 누르면 자리를 옮기거나 바꾸거나 고정할 수 있습니다.' : '학생을 누르면 옮기거나 바꿀 수 있습니다.');
+  } else if (c.students.some(x => placeOf(c, k, x.id))) box.append(k === 'seat' ? '학생을 누르면 옮기기, 바꾸기, 고정을 할 수 있습니다.' : '학생을 누르면 옮기거나 바꿀 수 있습니다.');
+  else return '';
   return box;
 }
 function leftBox(c, k) {
@@ -947,12 +996,15 @@ function leftBox(c, k) {
     el('div', { className: 'chips' }, ...left.map(s => keyed(btn(label(s), () => tapStudent(c, k, s.id), sel === s.id ? 'sel' : ''), 'c' + s.id))));
 }
 /* 학생이 고를 때 결과가 한 화면에 들어오게 한다 */
-const toResult = () => document.querySelector('.work').scrollIntoView({ block: 'start' });
+const toResult = () => document.querySelector('.work')?.scrollIntoView({ block: 'start' });
 const resTitle = (c, k) => `${clsTitle(c)} ${k === 'solo' ? '번호 뽑기' : KIND[k].title}`;
-function work(c, k, ...inner) {
-  return el('div', { className: 'work' + (panelOn ? ' with' : '') },
-    el('section', { className: 'res' }, el('h2', { textContent: resTitle(c, k) }), ...inner), panelOn ? drawPanel(c, k) : '');
+const resHead = (title, right) => el('div', { className: 'head' }, el('h2', { textContent: title }), right);
+function work(c, k, tools, ...inner) {
+  const pick = methodOf(c, k) === 'pick';
+  return el('div', { className: 'work' + (pick ? ' with' : '') },
+    el('section', { className: 'res' }, resHead(resTitle(c, k), folded ? '' : outBtn(k)), folded ? '' : tools, ...inner), pick ? drawPanel(c, k) : '');
 }
+const clearBtn = (c, k) => c.students.some(s => placeOf(c, k, s.id) && !(k === 'seat' && isFixed(c, s.id))) ? keyed(btn('모두 비우기', () => clearAll(k), 'end'), 'clear') : '';
 
 /* ───────── 번호 뽑기(옆에 띄우는 것) ───────── */
 function bigLabel(s) {
@@ -967,7 +1019,7 @@ function drawPanel(c, k) {
   box.append(el('div', { ariaLive: 'polite' }, ...(now ? bigLabel(now) : [el('div', { className: 'wait', textContent: stop || (next ? `남은 학생 ${p.length + d.queue.length}명` + (d.hold.length ? ` · 보류 ${d.hold.length}명` : '') : '모두 정했습니다') })])));
   const b = el('div', { className: 'stack' });
   if (now) b.append(keyed(btn('보류', () => act(x => drawHold(x, k))), 'next'));
-  else if (next && !stop) b.append(keyed(btn(next, () => { sel = ''; act(x => drawNext(x, k)); toResult(); }, 'main'), 'next'));
+  else if (next && !stop) b.append(keyed(btn(next, () => { sel = ''; fixing = false; folded = true; act(x => drawNext(x, k)); toResult(); }, 'main'), 'next'));
   if (p.length && !stop) b.append(keyed(btn('전체 순서 한 번에 뽑기', () => act(x => drawAll(x, k))), 'all'));
   if (d.order.length) b.append(keyed(btn('뽑기 기록 초기화', async () => {
     if (await openDialog({ title: '뽑기 기록 초기화', body: `${KIND[k].tab}의 뽑기 기록을 지울까요?\n이미 정한 ${josa(KIND[k].pick, '은', '는')} 그대로 둡니다.`, ok: '초기화' })) act(x => { x.draw[k] = {}; });
@@ -1003,12 +1055,14 @@ function seatView(c) {
   return { desk, rows: desk ? rows.reverse() : rows, cols: desk ? cols.reverse() : cols };
 }
 function seatPage(c) {
-  const { pair, cols } = c.seat;
-  const bar = el('section', { className: 'bar' },
-    select('앉기', pair ? 'p' : 's', [['s', '혼자 앉기'], ['p', '짝 앉기']], v => setSeats(v === 'p', cols), 'pair'),
-    select('줄 수', cols, Array.from({ length: 10 }, (_, i) => i + 1).filter(n => !pair || n % 2 === 0).map(n => [n, n + '줄']), v => setSeats(pair, Number(v)), 'cols'),
-    select('보는 방향', db.opts.view, [['desk', '교탁 기준'], ['student', '학생 기준']], v => { db.opts.view = v; save(); render(); }, 'view'),
-    ...showOpts(), ...fillButtons(c, 'seat'));
+  const { pair, cols } = c.seat, slim = foldedBar(c, 'seat');
+  const top = slim || el('div', { className: 'steps' },
+    box('1. 교실 모양', row(
+      select('앉기', pair ? 'p' : 's', [['s', '혼자 앉기'], ['p', '짝 앉기']], v => setSeats(v === 'p', cols), 'pair'),
+      select('줄 수', cols, Array.from({ length: 10 }, (_, i) => i + 1).filter(n => !pair || n % 2 === 0).map(n => [n, n + '줄']), v => setSeats(pair, Number(v)), 'cols'),
+      c.students.length ? keyed(btn(fixing ? '고정 마치기' : '자리 고정하기', () => { fixing = !fixing; sel = ''; render(); }, fixing ? 'on' : ''), 'fixing') : '')),
+    methodBox(c, 'seat'));
+  const tools = row(select('보는 방향', db.opts.view, [['desk', '교탁 기준'], ['student', '학생 기준']], v => { db.opts.view = v; save(); render(); }, 'view'), ...showOpts(), clearBtn(c, 'seat'));
   const v = seatView(c), who = Object.fromEntries(Object.entries(c.seat.at).map(([id, p]) => [p, id])), now = curPick(c, 'seat');
   const grid = el('div', { className: 'grid' });
   grid.style.gridTemplateColumns = v.cols.map((_, i) => (pair && i && i % 2 === 0 ? 'minmax(8px,24px) ' : '') + 'minmax(0,1fr)').join(' ');
@@ -1031,19 +1085,21 @@ function seatPage(c) {
   }));
   const desk = el('div', { className: 'desk', textContent: '교탁' });
   const body = c.students.length ? [v.desk ? '' : desk, el('div', { className: 'seats' }, grid), v.desk ? desk : ''] : [el('p', { textContent: blocked(c, 'seat') })];
-  return [bar, work(c, 'seat', hintBar(c, 'seat'), ...body,
-    c.seat.fixed.length ? el('p', { className: 'note', textContent: `노란 칸은 고정한 자리입니다(${c.seat.fixed.length}명).` }) : '', leftBox(c, 'seat'))];
+  return [top, work(c, 'seat', tools, hintBar(c, 'seat'), ...body,
+    c.seat.fixed.length ? el('p', { className: 'note', textContent: `노란 칸은 고정한 자리입니다(${c.seat.fixed.length}명).` }) : '', folded ? '' : leftBox(c, 'seat'))];
 }
 
 /* ───────── 청소 배치표, 1인 1역할 ───────── */
 function boardPage(c, k) {
+  const K = KIND[k];
   if (!step[k]) step[k] = blocked(c, k) ? 'set' : 'do';
-  const K = KIND[k], st = step[k], to = v => () => { step[k] = v; sel = ''; panelOn = false; render(); };
-  const bar = el('section', { className: 'bar' },
-    keyed(btn(`① ${K.pick} 설정`, to('set'), st === 'set' ? 'on' : ''), 's1'), keyed(btn('② 학생 배정', to('do'), st === 'do' ? 'on' : ''), 's2'),
-    ...(st === 'do' ? [...showOpts(), ...fillButtons(c, k)] : []));
-  if (st === 'set') return [bar, setBox(c, k)];
-  const now = curPick(c, k), msg = blocked(c, k);
+  const st = step[k], to = v => () => { step[k] = v; sel = ''; folded = false; render(); };
+  const sum = el('p', { className: 'note', textContent: `${K.pick} ${c[k].items.length}개 · 설정 인원 ${gap(c, k) + c.students.length}명 · 학생 ${c.students.length}명` });
+  const top = foldedBar(c, k) || el('div', { className: 'steps' },
+    box(`1. ${K.pick} 설정`, row(st === 'set' ? keyed(btn('설정 마치기', to('do'), blocked(c, k) ? '' : 'main'), 's2') : keyed(btn(`${K.pick} 고치기`, to('set')), 's1')), st === 'set' ? '' : sum),
+    st === 'set' ? box('2. 배정 방법', el('p', { className: 'note', textContent: `${K.pick} 설정을 마치면 배정할 수 있습니다.` })) : methodBox(c, k));
+  if (st === 'set') return [top, setBox(c, k)];
+  const now = curPick(c, k);
   const cards = c[k].items.map(i => {
     const who = inItem(c, k, i.id), isFull = who.length >= i.n;
     const card = el('div', { className: 'card' }, el('h3', {}, i.name, el('span', { textContent: `${who.length} / ${i.n}명${isFull ? ' 마감' : ''}` })), i.desc ? el('p', { textContent: i.desc }) : '',
@@ -1052,7 +1108,7 @@ function boardPage(c, k) {
       () => tapPlace(k, i.id, i.name), isFull ? '' : 'main', { disabled: isFull }), 'i' + i.id));
     return card;
   });
-  return [bar, work(c, k, msg ? el('p', { className: 'sum bad', textContent: msg }) : '', c[k].items.length ? hintBar(c, k) : '', el('div', { className: 'cards' }, ...cards), c[k].items.length ? leftBox(c, k) : '')];
+  return [top, work(c, k, row(...showOpts(), clearBtn(c, k)), hintBar(c, k), el('div', { className: 'cards' }, ...cards), folded ? '' : leftBox(c, k))];
 }
 function setBox(c, k) {
   const K = KIND[k], err = el('p', { className: 'err' });
@@ -1120,22 +1176,23 @@ function soloData(c) {
 function soloPage(c) {
   const { free, d, all, left, text, title } = soloData(c);
   const done = fn => { fn(); save(); render(); };
-  const bar = el('section', { className: 'bar' }, select('뽑을 대상', free ? 'f' : 'r', [...(c ? [['r', '명렬표']] : []), ['f', '직접 입력']], v => done(() => { db.free.on = v === 'f'; }), 'src'));
+  const bar = row(select('뽑을 대상', free ? 'f' : 'r', [...(c ? [['r', '명렬표']] : []), ['f', '직접 입력']], v => done(() => { db.free.on = v === 'f'; }), 'src'));
   if (free) {
     const n = keyed(el('input', { type: 'number', inputMode: 'numeric', value: db.free.count }), 'fn');
     const g = keyed(el('input', { value: db.free.gone, placeholder: '예: 3, 17', autocomplete: 'off', maxLength: 200 }), 'fg');
     n.onchange = () => { if (okNo(Number(n.value))) done(() => { db.free = fixFree({ ...db.free, count: Number(n.value) }); }); else { n.value = db.free.count; toast('인원수는 1부터 99까지의 숫자로 입력해 주세요.'); } };
     g.onchange = () => done(() => { db.free = fixFree({ ...db.free, gone: g.value }); });
     bar.append(el('label', {}, '인원수', n), el('label', {}, '결번', g), el('span', { className: 'chk', textContent: `1번 - ${all[all.length - 1]}번, ${all.length}명` }));
-  } else bar.append(...showOpts());
-  if (left.length) bar.append(
+  }
+  const run = row(), tools = row(...(free ? [] : showOpts()));
+  if (left.length) run.append(
     keyed(btn('한 명 뽑기', () => done(() => { d.cur = left[rnd(left.length)]; d.order.push(d.cur); }), 'main'), 'one'),
     keyed(btn(d.order.length ? '남은 순서 한 번에 뽑기' : '전체 순서 한 번에 뽑기', () => done(() => { d.order.push(...shuffle(left)); d.cur = free ? 0 : ''; })), 'all'));
-  if (d.order.length) bar.append(
-    keyed(btn('뽑기 기록 초기화', async () => { if (await openDialog({ title: '뽑기 기록 초기화', body: '단독 뽑기 기록을 지울까요?', ok: '초기화' })) done(() => { d.order = []; d.cur = free ? 0 : ''; }); }), 'reset'),
-    keyed(btn('인쇄·저장', () => output('solo')), 'out'));
+  else if (all.length) run.append(el('p', { className: 'note', textContent: '모두 뽑았습니다. 새로 뽑으려면 [뽑기 기록 초기화]를 누르세요.' }));
+  if (d.order.length) tools.append(
+    keyed(btn('뽑기 기록 초기화', async () => { if (await openDialog({ title: '뽑기 기록 초기화', body: '단독 뽑기 기록을 지울까요?', ok: '초기화' })) done(() => { d.order = []; d.cur = free ? 0 : ''; }); }), 'reset'));
   const show = d.cur ? (free ? [el('div', { className: 'big', textContent: d.cur })] : bigLabel(stu(c, d.cur))) : [];
-  return [bar, el('section', { className: 'res solo' }, el('h2', { textContent: title }),
+  return [el('div', { className: 'steps' }, box('대상 고르기', bar), box('뽑기', run)), el('section', { className: 'res solo' }, resHead(title, d.order.length ? outBtn('solo') : ''), tools,
     all.length ? '' : el('p', { textContent: '기본 자료에서 학생 명렬표를 먼저 입력해 주세요.' }),
     show.length ? el('div', { className: 'show', ariaLive: 'polite' }, ...show) : '',
     all.length ? el('p', { className: 'count', textContent: `뽑은 학생 ${d.order.length}명 · 남은 학생 ${left.length}명` }) : '',
@@ -1319,6 +1376,7 @@ $('pick').onchange = () => { db.current = $('pick').value; save(); render(); };
 $('year').onchange = $('sem').onchange = $('cls').onchange = editCls;
 $('newCls').onclick = $('first').onclick = makeCls;
 $('delCls').onclick = deleteCls;
+$('demo').onclick = $('demo2').onclick = openDemo;
 $('exp').onclick = exportData;
 $('imp').onclick = () => $('fData').click();
 $('xls').onclick = () => $('fXls').click();
