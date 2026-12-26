@@ -63,7 +63,7 @@ dialog p{margin:0 0 10px;white-space:pre-line}
 .hint{min-height:44px;display:flex;flex-wrap:wrap;gap:8px;align-items:center;color:var(--sub);margin:0 0 12px}
 .hint b{color:var(--ink)}
 .seats{container-type:inline-size}
-.grid{display:grid;gap:8px 6px}
+.grid{display:grid;gap:8px 0}
 .seat{min-width:0;min-height:72px;padding:4px 2px;line-height:1.25;font-size:var(--fs);font-weight:700;overflow-wrap:anywhere;display:flex;flex-direction:column;align-items:center;justify-content:center}
 .seat small{font-size:.78em;font-weight:400}
 .seat.empty{border-style:dashed;color:var(--sub);font-weight:400;font-size:15px}
@@ -689,7 +689,7 @@ function josa(word, withEnd, noEnd) {
 function fix(c) {
   const ids = c.students.map(s => s.id), has = new Set(ids);
   const list = v => uniq(asArr(v)).filter(id => has.has(id));
-  const s = asObj(c.seat), pair = s.pair !== false;
+  const s = asObj(c.seat), pair = s.pair === true;
   let cols = Number.isInteger(s.cols) && s.cols >= 1 && s.cols <= 10 ? s.cols : 6;
   if (pair && cols % 2) cols++;
   const at = {}, used = new Set();
@@ -774,13 +774,14 @@ function randomFill(c, k, all) {
   who.forEach((id, i) => { if (slots[i]) setPlace(c, k, id, slots[i]); });
 }
 
-/* 고정한 자리를 두고 번호순으로 앉힌다. 칸 번호 0은 창문 쪽(학생이 교탁을 볼 때 왼쪽)이다 */
+/* 고정한 자리를 두고 번호순으로 앉힌다. 칸 번호 0은 창문 쪽(학생이 교탁을 볼 때 왼쪽)이고 앞문은 그 반대쪽이다 */
 function orderFill(c, way) {
   for (const s of c.students) if (!isFixed(c, s.id)) setPlace(c, 'seat', s.id, '');
   const who = unplaced(c, 'seat');
   /* 앉을 자리를 앞줄부터 정해 두므로, 어느 쪽부터 앉혀도 남는 자리는 맨 뒷줄에 온다 */
-  const seats = freeSeats(c).slice(0, who.length).map(p => p.split(',').map(Number));
-  if (way === 'window') seats.sort((a, b) => a[1] - b[1] || a[0] - b[0]);
+  const side = way === 'door' ? -1 : 1;
+  const seats = freeSeats(c).map(p => p.split(',').map(Number)).sort((a, b) => a[0] - b[0] || side * (a[1] - b[1])).slice(0, who.length);
+  seats.sort((a, b) => side * (a[1] - b[1]) || a[0] - b[0]);
   who.forEach((s, i) => setPlace(c, 'seat', s.id, seats[i].join(',')));
 }
 
@@ -872,7 +873,7 @@ const methodOf = (c, k) => method[k] || (c.draw[k].cur || c.draw[k].queue.length
 let orderWay = 'window';
 const ORDER = {
   window: '창문 쪽 세로줄의 맨 앞에서 시작해 뒤로 앉고, 다음 줄로 넘어갑니다.',
-  desk: '맨 앞줄의 창문 쪽에서 시작해 옆으로 앉고, 뒷줄로 넘어갑니다.'
+  door: '앞문 쪽 세로줄의 맨 앞에서 시작해 뒤로 앉고, 다음 줄로 넘어갑니다.'
 };
 const box = (title, ...inner) => el('section', { className: 'step' }, el('h2', { textContent: title }), ...inner);
 const row = (...inner) => el('div', { className: 'bar' }, ...inner);
@@ -898,11 +899,11 @@ function methodBody(c, k, now) {
   if (!left && !movable) return [note('모든 학생의 자리가 고정되어 있습니다.')];
   const run = fn => () => { sel = ''; fixing = false; act(fn); };
   if (now === 'order') return [row(
-    select('앉는 순서', orderWay, [['window', '창문부터'], ['desk', '교탁부터']], v => { orderWay = v; render(); }, 'way'),
+    select('앉는 순서', orderWay, [['window', '창문부터'], ['door', '앞문부터']], v => { orderWay = v; render(); }, 'way'),
     keyed(btn('번호순으로 배치', async () => {
       if (movable && !await openDialog({ title: '번호순 배치', body: '고정한 자리만 두고 지금 배치를 번호순으로 바꿀까요?', ok: '바꾸기' })) return;
       run(x => orderFill(x, orderWay))();
-    }, 'main'), 'order')), note(ORDER[orderWay] + ' 창문은 학생이 교탁을 볼 때 왼쪽입니다.')];
+    }, 'main'), 'order')), note(ORDER[orderWay] + ' 학생이 교탁을 볼 때 창문은 왼쪽, 앞문은 오른쪽입니다.')];
   return [row(
     left ? keyed(btn(movable ? `남은 학생 ${left}명 ${word}` : `무작위로 ${word}`, run(x => randomFill(x, k)), 'main'), 'rand') : '',
     movable ? keyed(btn('전체 다시 섞기', async () => {
@@ -1065,8 +1066,10 @@ function seatPage(c) {
   const tools = row(select('보는 방향', db.opts.view, [['desk', '교탁 기준'], ['student', '학생 기준']], v => { db.opts.view = v; save(); render(); }, 'view'), ...showOpts(), clearBtn(c, 'seat'));
   const v = seatView(c), who = Object.fromEntries(Object.entries(c.seat.at).map(([id, p]) => [p, id])), now = curPick(c, 'seat');
   const grid = el('div', { className: 'grid' });
-  grid.style.gridTemplateColumns = v.cols.map((_, i) => (pair && i && i % 2 === 0 ? 'minmax(8px,24px) ' : '') + 'minmax(0,1fr)').join(' ');
-  grid.style.setProperty('--fs', `clamp(14px, ${(100 / cols / 4.3).toFixed(2)}cqw, 30px)`);
+  /* 줄 사이를 띄우고, 짝 앉기에서는 짝끼리만 붙인다 */
+  const aisle = Math.min(4, 16 / Math.max(1, pair ? cols / 2 - 1 : cols - 1)).toFixed(2) + 'cqw ';
+  grid.style.gridTemplateColumns = v.cols.map((_, i) => (!i ? '' : pair && i % 2 ? '2px ' : aisle) + 'minmax(0,1fr)').join(' ');
+  grid.style.setProperty('--fs', `clamp(14px, ${(84 / cols / 4).toFixed(2)}cqw, 30px)`);
   v.rows.forEach((r, y) => v.cols.forEach((n, x) => {
     const p = r + ',' + n, id = who[p], s = id && stu(c, id);
     let b;
@@ -1079,7 +1082,7 @@ function seatPage(c) {
       const can = now || (sel && !isFixed(c, sel));
       b = btn(can ? (now ? '선택' : '여기로') : '빈자리', () => tapPlace('seat', p), 'seat empty' + (can ? ' can' : ''));
     }
-    b.style.gridColumn = x + 1 + (pair ? Math.floor(x / 2) : 0);
+    b.style.gridColumn = x * 2 + 1;
     b.style.gridRow = y + 1;
     grid.append(keyed(b, 'p' + p));
   }));
@@ -1239,7 +1242,7 @@ function wrap(g, parts, w) {
 }
 function seatPaper(c, land) {
   const p = newPage(resTitle(c, 'seat'), land), { g } = p, v = seatView(c), { pair, cols } = c.seat;
-  const near = pair ? 1 : 3.5, aisle = 7, gapY = 3;
+  const aisle = pair ? Math.min(10, 36 / Math.max(1, cols / 2 - 1)) : Math.min(8, 40 / Math.max(1, cols - 1)), near = pair ? 0 : aisle, gapY = 3;
   const gaps = v.cols.slice(1).reduce((a, _, i) => a + (pair && i % 2 === 1 ? aisle : near), 0);
   const cw = Math.min(42, (p.right - p.left - gaps) / cols), rh = Math.min(26, (p.bottom - p.top - 18 - gapY * (v.rows.length - 1)) / v.rows.length);
   const x0 = (p.left + p.right - cw * cols - gaps) / 2, tall = v.rows.length * (rh + gapY) - gapY + 18;
