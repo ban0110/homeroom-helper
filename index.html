@@ -71,7 +71,9 @@ dialog p{margin:0 0 10px;white-space:pre-line}
 .seat.can{border:2.5px solid var(--main);background:var(--mainbg);color:var(--main);font-weight:700}
 .fixed{background:#fff3cd;border-color:#8a6100}
 .sel{outline:4px solid var(--main);outline-offset:1px}
-.desk{width:160px;margin:14px auto;border:1.5px solid var(--line);border-radius:8px;padding:8px;text-align:center;background:var(--soft)}
+.front{display:flex;justify-content:space-between;align-items:center;margin:14px auto}
+.front span{min-width:52px;text-align:center;color:var(--sub)}
+.desk{width:160px;border:1.5px solid var(--line);border-radius:8px;padding:8px;text-align:center;background:var(--soft)}
 .chips{display:flex;flex-wrap:wrap;gap:8px}
 .chips button{font-size:19px}
 .left{margin-top:18px;border-top:1.5px solid var(--line);padding-top:14px}
@@ -114,6 +116,24 @@ dialog p{margin:0 0 10px;white-space:pre-line}
 .res>.bar{margin-bottom:12px}
 #page>.bar{justify-content:flex-end}
 .hint{background:var(--soft);border-radius:8px;padding:6px 12px;color:var(--ink)}
+.lanes{display:grid;gap:16px;align-items:start}
+.lanes.two{grid-template-columns:minmax(0,1fr) minmax(150px,220px)}
+.rows{display:grid;gap:10px}
+.rows .card{grid-template-columns:minmax(0,1fr) minmax(0,1.7fr);gap:6px 16px;align-items:center;min-height:70px;padding:10px 14px}
+.rows .card h3{grid-column:1}
+.rows .card p{grid-column:1}
+.rows .card .chips{grid-column:2;grid-row:1/span 2}
+.rows .card>button{grid-column:1/-1}
+.names{border:1.5px solid var(--line);border-radius:10px;padding:12px;position:sticky;top:12px;max-height:calc(100vh - 24px);display:flex;flex-direction:column}
+.names h3{margin:0;font-size:19px}
+.names p{margin:4px 0 10px;word-break:keep-all;color:var(--sub);font-size:15px}
+.names>div{display:grid;gap:6px;overflow-y:auto;min-height:60px;padding:3px}
+.names button{font-size:19px;text-align:left}
+[data-drag]{touch-action:pan-y;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;cursor:grab}
+.drag{opacity:.4}
+.over{border-color:var(--main);background:var(--mainbg);box-shadow:0 0 0 2px var(--main)}
+.ghost{position:fixed;left:0;top:0;z-index:50;pointer-events:none;background:var(--main);color:#fff;font-size:19px;font-weight:700;border-radius:8px;padding:8px 16px;white-space:nowrap}
+@media(max-width:700px){.rows .card{grid-template-columns:minmax(0,1fr)}.rows .card .chips{grid-column:1;grid-row:auto}}
 @media(max-width:860px){.steps{grid-template-columns:minmax(0,1fr)}}
 #print{display:none}
 @media(max-width:1000px){
@@ -706,7 +726,7 @@ function fix(c) {
     at[id] = m[0];
     used.add(m[0]);
   }
-  c.seat = { pair, cols, at, fixed: list(s.fixed).filter(id => at[id]) };
+  c.seat = { pair, cols, door: s.door === 'left' ? 'left' : 'right', at, fixed: list(s.fixed).filter(id => at[id]) };
   for (const k of ['clean', 'role']) {
     const b = asObj(c[k]);
     const items = asArr(b.items).filter(i => i && i.id && cleanText(i.name)).map(i => ({
@@ -781,12 +801,12 @@ function randomFill(c, k, all) {
   who.forEach((id, i) => { if (slots[i]) setPlace(c, k, id, slots[i]); });
 }
 
-/* 고정한 자리를 두고 번호순으로 앉힌다. 칸 번호 0은 창문 쪽(학생이 교탁을 볼 때 왼쪽)이고 앞문은 그 반대쪽이다 */
+/* 고정한 자리를 두고 번호순으로 앉힌다. 칸 번호 0은 학생이 교탁을 볼 때 왼쪽이고, 창문은 출입문의 반대쪽이다 */
 function orderFill(c, way) {
   for (const s of c.students) if (!isFixed(c, s.id)) setPlace(c, 'seat', s.id, '');
   const who = unplaced(c, 'seat');
   /* 앉을 자리를 앞줄부터 정해 두므로, 어느 쪽부터 앉혀도 남는 자리는 맨 뒷줄에 온다 */
-  const side = way === 'door' ? -1 : 1;
+  const side = (way === 'door') === (c.seat.door === 'right') ? -1 : 1;
   const seats = freeSeats(c).map(p => p.split(',').map(Number)).sort((a, b) => a[0] - b[0] || side * (a[1] - b[1])).slice(0, who.length);
   seats.sort((a, b) => side * (a[1] - b[1]) || a[0] - b[0]);
   who.forEach((s, i) => setPlace(c, 'seat', s.id, seats[i].join(',')));
@@ -939,7 +959,7 @@ function methodBody(c, k, now) {
     keyed(btn('번호순으로 배치', async () => {
       if (movable && !await openDialog({ title: '번호순 배치', body: '고정한 자리만 두고 지금 배치를 번호순으로 바꿀까요?', ok: '바꾸기' })) return;
       run(x => orderFill(x, orderWay))();
-    }, 'main'), 'order')), note(ORDER[orderWay] + ' 학생이 교탁을 볼 때 창문은 왼쪽, 앞문은 오른쪽입니다.')];
+    }, 'main'), 'order')), note(ORDER[orderWay])];
   return [row(
     left ? keyed(btn(movable ? `남은 학생 ${left}명 ${word}` : `무작위로 ${word}`, run(x => randomFill(x, k)), 'main'), 'rand') : '',
     movable ? keyed(btn('전체 다시 섞기', async () => {
@@ -1022,7 +1042,8 @@ function hintBar(c, k) {
       : btn('자리 고정', () => act(x => { x.seat.fixed.push(sel); })), 'fix'));
     if (at) box.append(btn('배정 취소', () => { if (lockMsg(c, k, sel)) return; const id = sel; sel = ''; act(x => setPlace(x, k, id, '')); }));
     box.append(btn('선택 해제', () => { sel = ''; render(); }));
-  } else if (c.students.some(x => placeOf(c, k, x.id))) box.append(k === 'seat' ? '학생을 누르면 옮기기, 바꾸기, 고정을 할 수 있습니다.' : '학생을 누르면 옮기거나 바꿀 수 있습니다.');
+  } else if (k === 'role') box.append('학생을 역할로 끌어다 놓으세요. 명단으로 끌어 오면 배정이 취소됩니다.');
+  else if (c.students.some(x => placeOf(c, k, x.id))) box.append(k === 'seat' ? '학생을 누르면 옮기기, 바꾸기, 고정을 할 수 있습니다.' : '학생을 누르면 옮기거나 바꿀 수 있습니다.');
   else return '';
   return box;
 }
@@ -1042,6 +1063,87 @@ function work(c, k, tools, ...inner) {
     el('section', { className: 'res' }, resHead(resTitle(c, k), folded ? '' : outBtn(k)), folded ? '' : tools, ...inner), pick ? drawPanel(c, k) : '');
 }
 const clearBtn = (c, k) => c.students.some(s => placeOf(c, k, s.id) && !(k === 'seat' && isFixed(c, s.id))) ? keyed(btn('모두 비우기', () => clearAll(k), 'end'), 'clear') : '';
+
+/* ───────── 끌어다 놓기(1인 1역할) ─────────
+   data-drag=학생 id를 data-drop=역할 id 위에 놓는다(빈 값은 학생 명단 = 배정 취소).
+   손가락은 옆으로 밀거나 잠깐 누르고 있으면 끌리고, 바로 위아래로 밀면 화면이 굴러간다 */
+let drag = null, skipClick = false;
+function dragBegin() {
+  const g = drag;
+  clearTimeout(g.wait);
+  g.on = true;
+  g.b.classList.add('drag');
+  g.ghost = el('div', { className: 'ghost', textContent: g.b.textContent });
+  document.body.append(g.ghost);
+  g.roll = setInterval(() => {
+    const by = g.y < 70 ? -12 : g.y > innerHeight - 70 ? 12 : 0;
+    if (by && g.far) { scrollBy(0, by); dragOver(); }
+  }, 16);
+  dragOver();
+}
+function dragOver() {
+  const g = drag, at = document.elementFromPoint(g.x, g.y), to = at?.closest('[data-drop]') || null;
+  g.ghost.style.transform = `translate(${g.x}px, ${g.y}px) translate(-50%, -110%)`;
+  g.chip = at?.closest('[data-drag]')?.dataset.drag || '';
+  if (to === g.to) return;
+  g.to?.classList.remove('over');
+  g.to = to;
+  to?.classList.add('over');
+}
+function dragEnd() {
+  const g = drag;
+  drag = null;
+  if (!g) return;
+  clearTimeout(g.wait);
+  clearInterval(g.roll);
+  g.ghost?.remove();
+  g.b.classList.remove('drag');
+  g.to?.classList.remove('over');
+}
+function dropTo(id, place, chip) {
+  const c = cur(), k = tab, a = placeOf(c, k, id);
+  if (place === a) return;
+  sel = '';
+  const item = c[k].items.find(i => i.id === place);
+  if (!place) act(x => setPlace(x, k, id, ''));
+  else if (item && inItem(c, k, place).length < item.n) act(x => setPlace(x, k, id, place));
+  else if (item && chip && placeOf(c, k, chip) === place) act(x => { setPlace(x, k, chip, a); setPlace(x, k, id, place); });
+  else toast('인원이 찼습니다. 바꿀 학생 위에 놓으면 서로 바뀝니다.');
+}
+addEventListener('pointerdown', e => {
+  const b = e.target.closest?.('[data-drag]');
+  if (drag || !b || e.button || !e.isPrimary) return;
+  drag = { b, id: b.dataset.drag, pid: e.pointerId, x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY, touch: e.pointerType === 'touch' };
+  if (drag.touch) drag.wait = setTimeout(dragBegin, 250);
+});
+addEventListener('pointermove', e => {
+  const g = drag;
+  if (!g || e.pointerId !== g.pid) return;
+  g.x = e.clientX;
+  g.y = e.clientY;
+  const dx = Math.abs(g.x - g.x0), dy = Math.abs(g.y - g.y0);
+  if (dx + dy > 8) g.far = true;
+  if (!g.on) {
+    if (!g.far) return;
+    if (g.touch && dy >= dx) { dragEnd(); return; }
+    dragBegin();
+  }
+  dragOver();
+});
+addEventListener('pointerup', e => {
+  const g = drag;
+  if (!g || e.pointerId !== g.pid) return;
+  dragEnd();
+  if (!g.on || !g.far) return;
+  skipClick = true;
+  setTimeout(() => { skipClick = false; }, 50);
+  if (g.to) dropTo(g.id, g.to.dataset.drop, g.chip);
+});
+addEventListener('pointercancel', dragEnd);
+addEventListener('blur', dragEnd);
+addEventListener('touchmove', e => { if (drag?.on) e.preventDefault(); }, { passive: false });
+addEventListener('contextmenu', e => { if (drag) e.preventDefault(); });
+addEventListener('click', e => { if (skipClick) { e.preventDefault(); e.stopPropagation(); } }, true);
 
 /* ───────── 번호 뽑기(옆에 띄우는 것) ───────── */
 function bigLabel(s) {
@@ -1093,12 +1195,15 @@ function seatView(c) {
   const rows = [...Array(seatRows(c)).keys()], cols = [...Array(c.seat.cols).keys()], desk = db.opts.view === 'desk';
   return { desk, rows: desk ? rows.reverse() : rows, cols: desk ? cols.reverse() : cols };
 }
+/* 자리표에서 교탁 양옆에 적을 말: 보는 방향에 따라 좌우가 바뀐다 */
+const sides = (c, v) => (c.seat.door === 'right') === v.desk ? ['앞문', '창문'] : ['창문', '앞문'];
 function seatPage(c) {
   const { pair, cols } = c.seat, slim = foldedBar(c, 'seat');
   const top = slim || el('div', { className: 'steps' },
     box('1. 교실 모양', row(
       select('앉기', pair ? 'p' : 's', [['s', '혼자 앉기'], ['p', '짝 앉기']], v => setSeats(v === 'p', cols), 'pair'),
       select('줄 수', cols, Array.from({ length: 10 }, (_, i) => i + 1).filter(n => !pair || n % 2 === 0).map(n => [n, n + '줄']), v => setSeats(pair, Number(v)), 'cols'),
+      select('출입문 (학생이 교탁을 볼 때)', c.seat.door, [['right', '오른쪽'], ['left', '왼쪽']], v => act(x => { x.seat.door = v; }), 'door'),
       c.students.length ? keyed(btn(fixing ? '고정 마치기' : '자리 고정하기', () => { fixing = !fixing; sel = ''; render(); }, fixing ? 'on' : ''), 'fixing') : '')),
     methodBox(c, 'seat'));
   const tools = row(select('보는 방향', db.opts.view, [['desk', '교탁 기준'], ['student', '학생 기준']], v => { db.opts.view = v; save(); render(); }, 'view'), ...showOpts(), clearBtn(c, 'seat'));
@@ -1124,9 +1229,9 @@ function seatPage(c) {
     b.style.gridRow = y + 1;
     grid.append(keyed(b, 'p' + p));
   }));
-  const desk = el('div', { className: 'desk', textContent: '교탁' }), seats = el('div', { className: 'seats' }, grid);
+  const [sl, sr] = sides(c, v), desk = el('div', { className: 'front' }, el('span', { textContent: sl }), el('div', { className: 'desk', textContent: '교탁' }), el('span', { textContent: sr })), seats = el('div', { className: 'seats' }, grid);
   /* 칸이 옆으로 길쭉하지 않게 너비의 2/3만 쓰되, 좁은 화면에서 이름이 들어갈 너비는 남긴다 */
-  seats.style.width = `max(66.67%, min(100%, ${cols * 100}px))`;
+  seats.style.width = desk.style.width = `max(66.67%, min(100%, ${cols * 100}px))`;
   const body = c.students.length ? [v.desk ? '' : desk, seats, v.desk ? desk : ''] : [el('p', { textContent: blocked(c, 'seat') })];
   return [top, work(c, 'seat', tools, hintBar(c, 'seat'), ...body,
     c.seat.fixed.length ? el('p', { className: 'note', textContent: `노란 칸은 고정한 자리입니다(${c.seat.fixed.length}명).` }) : '', folded ? '' : leftBox(c, 'seat'))];
@@ -1142,15 +1247,27 @@ function boardPage(c, k) {
     box(`1. ${K.pick} 설정`, row(st === 'set' ? keyed(btn('설정 마치기', to('do'), blocked(c, k) ? '' : 'main'), 's2') : keyed(btn(`${K.pick} 고치기`, to('set')), 's1')), st === 'set' ? '' : sum),
     st === 'set' ? box('2. 배정 방법', el('p', { className: 'note', textContent: `${K.pick} 설정을 마치면 배정할 수 있습니다.` })) : methodBox(c, k));
   if (st === 'set') return [top, setBox(c, k)];
-  const now = curPick(c, k);
+  const now = curPick(c, k), lanes = k === 'role';
+  const chip = (s, more) => {
+    const b = keyed(btn(label(s), () => tapStudent(c, k, s.id), sel === s.id ? 'sel' : '', more), 'c' + s.id);
+    if (lanes && !now) b.dataset.drag = s.id;
+    return b;
+  };
   const cards = c[k].items.map(i => {
     const who = inItem(c, k, i.id), isFull = who.length >= i.n;
     const card = el('div', { className: 'card' }, el('h3', {}, i.name, el('span', { textContent: `${who.length} / ${i.n}명${isFull ? ' 마감' : ''}` })), i.desc ? el('p', { textContent: i.desc }) : '',
-      el('div', { className: 'chips' }, ...who.map(s => keyed(btn(label(s), () => tapStudent(c, k, s.id), sel === s.id ? 'sel' : '', { ariaLabel: full(s) }), 'c' + s.id))));
+      el('div', { className: 'chips' }, ...who.map(s => chip(s, { ariaLabel: full(s) }))));
+    if (lanes) card.dataset.drop = i.id;
     if (now || (sel && c[k].to[sel] !== i.id)) card.append(keyed(btn(isFull ? '인원이 찼습니다' : now ? `이 ${K.pick} 선택` : '여기로 옮기기',
       () => tapPlace(k, i.id, i.name), isFull ? '' : 'main', { disabled: isFull }), 'i' + i.id));
     return card;
   });
+  if (lanes) {
+    const left = unplaced(c, k), list = folded ? '' : el('div', { className: 'names' }, el('h3', { textContent: '학생 명단' }),
+      el('p', { textContent: left.length ? `아직 배정되지 않은 학생 ${left.length}명` : '모두 배정했습니다.' }), el('div', {}, ...left.map(s => chip(s))));
+    if (list) list.dataset.drop = '';
+    return [top, work(c, k, row(...showOpts(), clearBtn(c, k)), hintBar(c, k), el('div', { className: 'lanes' + (list ? ' two' : '') }, el('div', { className: 'rows' }, ...cards), list))];
+  }
   return [top, work(c, k, row(...showOpts(), clearBtn(c, k)), hintBar(c, k), el('div', { className: 'cards' }, ...cards), folded ? '' : leftBox(c, k))];
 }
 function setBox(c, k) {
@@ -1293,7 +1410,7 @@ function seatPaper(c, land) {
   const cw = Math.min(42, (p.right - p.left - gaps) / cols), rh = Math.min(26, (p.bottom - p.top - 18 - gapY * (v.rows.length - 1)) / v.rows.length);
   const x0 = (p.left + p.right - cw * cols - gaps) / 2, tall = v.rows.length * (rh + gapY) - gapY + 18;
   let y = p.top + (p.bottom - p.top - tall) / 3;
-  const mid = (p.left + p.right) / 2, desk = yy => { g.strokeRect(mid - 20, yy, 40, 11); put(g, '교탁', mid, yy + 5.7, 36, 5, false); };
+  const mid = (p.left + p.right) / 2, desk = yy => { g.strokeRect(mid - 20, yy, 40, 11); put(g, '교탁', mid, yy + 5.7, 36, 5, false); sides(c, v).forEach((t, i) => put(g, t, mid + (i ? 1 : -1) * Math.max(32, (cw * cols + gaps) / 2 - 10), yy + 5.7, 20, 4.6, false)); };
   if (!v.desk) { desk(y); y += 18; }
   const who = Object.fromEntries(Object.entries(c.seat.at).map(([id, q]) => [q, id]));
   for (const r of v.rows) {
