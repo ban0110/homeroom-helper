@@ -58,7 +58,7 @@ dialog p{margin:0 0 10px;white-space:pre-line}
 .chk{display:flex;align-items:center;gap:8px;min-height:44px;min-width:0!important;color:var(--ink);font-size:17px;cursor:pointer}
 .chk input{width:22px;height:22px;min-height:0;margin:0;flex:none}
 .work{display:grid;gap:16px;align-items:start;grid-template-columns:minmax(0,1fr)}
-.work.with{grid-template-columns:minmax(0,1fr) 300px}
+.work.with{grid-template-columns:minmax(0,1fr) clamp(320px,30vw,460px)}
 .res h2{font-size:26px;text-align:center}
 .on{background:var(--mainbg);border-color:var(--main);color:var(--main);font-weight:700}
 .hint{min-height:44px;display:flex;flex-wrap:wrap;gap:8px;align-items:center;color:var(--sub);margin:0 0 12px}
@@ -71,9 +71,14 @@ dialog p{margin:0 0 10px;white-space:pre-line}
 .seat.can{border:2.5px solid var(--main);background:var(--mainbg);color:var(--main);font-weight:700}
 .fixed{background:#fff3cd;border-color:#8a6100}
 .sel{outline:4px solid var(--main);outline-offset:1px}
-.front{display:flex;justify-content:space-between;align-items:center;margin:14px auto}
-.front span{min-width:52px;text-align:center;color:var(--sub)}
-.desk{width:160px;border:1.5px solid var(--line);border-radius:8px;padding:8px;text-align:center;background:var(--soft)}
+.room{display:grid;grid-template-columns:40px minmax(0,1fr) 40px;gap:12px;margin:0 auto}
+.wall{display:flex;flex-direction:column;border-radius:6px}
+.wall span{writing-mode:vertical-rl;letter-spacing:.15em;font-weight:700;font-size:17px}
+.window{align-items:center;justify-content:center;border:2.5px solid #3b7fb0;background:repeating-linear-gradient(#d3e9f8 0 52px,#3b7fb0 52px 54.5px)}
+.window span{background:#fff;border:2px solid #3b7fb0;border-radius:6px;padding:12px 4px;color:#0f4a75}
+.doors{justify-content:space-between;background:linear-gradient(var(--line),var(--line)) center/8px 100% no-repeat}
+.doors span{display:flex;align-items:center;justify-content:center;height:76px;border:2.5px solid #8a5a2b;border-radius:6px;background:#f6e5cf;color:#5c3813}
+.desk{width:160px;margin:14px auto;border:1.5px solid var(--line);border-radius:8px;padding:8px;text-align:center;background:var(--soft)}
 .chips{display:flex;flex-wrap:wrap;gap:8px}
 .chips button{font-size:19px}
 .left{margin-top:18px;border-top:1.5px solid var(--line);padding-top:14px}
@@ -94,6 +99,14 @@ dialog p{margin:0 0 10px;white-space:pre-line}
 .item input{width:100%}
 .sum{font-size:19px;margin:14px 0}
 .sum.bad{color:var(--bad);font-weight:700}
+.panel .big{font-size:clamp(150px,15vw,230px);line-height:1.05}
+.panel .bigname{font-size:clamp(52px,5vw,76px);overflow-wrap:anywhere}
+.panel .wait{font-size:28px;min-height:200px}
+.panel .stack{margin-top:10px}
+.panel .stack button{font-size:20px;min-height:52px}
+.panel .stack .main{font-size:26px;min-height:68px}
+.panel .rec{font-size:20px;max-height:max(130px,calc(100vh - 660px))}
+.panel .rec em{font-size:16px}
 .solo .big{font-size:170px}
 .solo .bigname{font-size:56px}
 .solo .show{text-align:center;min-height:270px;display:grid;place-content:center}
@@ -138,7 +151,15 @@ dialog p{margin:0 0 10px;white-space:pre-line}
 @media(max-width:1000px){
  .work.with{grid-template-columns:minmax(0,1fr)}
  .work.with .panel{order:-1;position:static}
- .panel .rec{max-height:200px}
+ .panel .rec{max-height:170px}
+}
+@media(min-width:600px) and (max-width:1000px){
+ .panel{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:0 20px;align-items:center}
+ .panel h2,.panel .rec{grid-column:1/-1}
+ .panel .big{font-size:200px}
+ .panel .bigname{font-size:62px}
+}
+@media(max-width:1000px){
  .item{grid-template-columns:minmax(0,1fr) 84px auto}.item .d{grid-column:1/-1;grid-row:2}
 }
 @media print{
@@ -1194,8 +1215,12 @@ function seatView(c) {
   const rows = [...Array(seatRows(c)).keys()], cols = [...Array(c.seat.cols).keys()], desk = db.opts.view === 'desk';
   return { desk, rows: desk ? rows.reverse() : rows, cols: desk ? cols.reverse() : cols };
 }
-/* 자리표에서 교탁 양옆에 적을 말: 보는 방향에 따라 좌우가 바뀐다 */
-const sides = (c, v) => (c.seat.door === 'right') === v.desk ? ['앞문', '창문'] : ['창문', '앞문'];
+/* 자리표의 양쪽 벽: 한쪽은 면 전체가 창문, 반대쪽은 앞문(교탁 쪽)과 뒷문. 보는 방향에 따라 좌우와 위아래가 바뀐다 */
+const wallsOf = (c, v) => {
+  const doors = v.desk ? ['뒷문', '앞문'] : ['앞문', '뒷문'];
+  return (c.seat.door === 'right') === v.desk ? [doors, null] : [null, doors];
+};
+const wall = doors => el('div', { className: doors ? 'wall doors' : 'wall window' }, ...(doors || ['창문']).map(t => el('span', { textContent: t })));
 function seatPage(c) {
   const { pair, cols } = c.seat, slim = foldedBar(c, 'seat');
   const top = slim || el('div', { className: 'steps' },
@@ -1228,10 +1253,11 @@ function seatPage(c) {
     b.style.gridRow = y + 1;
     grid.append(keyed(b, 'p' + p));
   }));
-  const [sl, sr] = sides(c, v), desk = el('div', { className: 'front' }, el('span', { textContent: sl }), el('div', { className: 'desk', textContent: '교탁' }), el('span', { textContent: sr })), seats = el('div', { className: 'seats' }, grid);
+  const [wl, wr] = wallsOf(c, v).map(wall), desk = el('div', { className: 'desk', textContent: '교탁' }), seats = el('div', { className: 'seats' }, grid);
   /* 칸이 옆으로 길쭉하지 않게 너비의 2/3만 쓰되, 좁은 화면에서 이름이 들어갈 너비는 남긴다 */
-  seats.style.width = desk.style.width = `max(66.67%, min(100%, ${cols * 100}px))`;
-  const body = c.students.length ? [v.desk ? '' : desk, seats, v.desk ? desk : ''] : [el('p', { textContent: blocked(c, 'seat') })];
+  const room = el('div', { className: 'room' }, wl, el('div', {}, v.desk ? '' : desk, seats, v.desk ? desk : ''), wr);
+  room.style.width = `min(100%, max(66.67%, ${cols * 100}px) + 104px)`;
+  const body = c.students.length ? [room] : [el('p', { textContent: blocked(c, 'seat') })];
   return [top, work(c, 'seat', tools, hintBar(c, 'seat'), ...body,
     c.seat.fixed.length ? el('p', { className: 'note', textContent: `노란 칸은 고정한 자리입니다(${c.seat.fixed.length}명).` }) : '', folded ? '' : leftBox(c, 'seat'))];
 }
@@ -1399,14 +1425,40 @@ function wrap(g, parts, w) {
   if (line || !out.length) out.push(line);
   return out.map(t => t.trimEnd());
 }
+/* 종이의 벽: 너비 9mm. 창문은 면 전체를 창틀로, 문은 벽 줄 위에 앞뒤로 하나씩 */
+function paperWall(g, x, y, tall, doors) {
+  const box = (yy, hh, fill, text) => {
+    g.fillStyle = fill;
+    g.fillRect(x, yy, 9, hh);
+    g.strokeRect(x, yy, 9, hh);
+    g.fillStyle = '#111';
+    [...text].forEach((t, i) => put(g, t, x + 4.5, yy + hh / 2 + (i ? 3.2 : -3), 8, 5.4, true));
+  };
+  g.save();
+  g.lineWidth = .5;
+  if (doors) {
+    g.fillStyle = '#999';
+    g.fillRect(x + 3.5, y, 2, tall);
+    const hh = Math.min(20, tall * .4);
+    box(y, hh, '#f3e3cd', doors[0]);
+    box(y + tall - hh, hh, '#f3e3cd', doors[1]);
+  } else {
+    g.fillStyle = '#d9ebf7';
+    g.fillRect(x, y, 9, tall);
+    const n = Math.max(2, Math.round(tall / 14));
+    for (let i = 0; i < n; i++) g.strokeRect(x, y + tall / n * i, 9, tall / n);
+    box(y + tall / 2 - 8, 16, '#fff', '창문');
+  }
+  g.restore();
+}
 function seatPaper(c, land) {
   const p = newPage(resTitle(c, 'seat'), land), { g } = p, v = seatView(c), { pair, cols } = c.seat;
-  const aisle = pair ? Math.min(10, 36 / Math.max(1, cols / 2 - 1)) : Math.min(8, 40 / Math.max(1, cols - 1)), near = pair ? 0 : aisle, gapY = 3;
+  const aisle = pair ? Math.min(10, 36 / Math.max(1, cols / 2 - 1)) : Math.min(8, 32 / Math.max(1, cols - 1)), near = pair ? 0 : aisle, gapY = 3;
   const gaps = v.cols.slice(1).reduce((a, _, i) => a + (pair && i % 2 === 1 ? aisle : near), 0);
-  const cw = Math.min(42, (p.right - p.left - gaps) / cols), rh = Math.min(26, (p.bottom - p.top - 18 - gapY * (v.rows.length - 1)) / v.rows.length);
+  const cw = Math.min(42, (p.right - p.left - 26 - gaps) / cols), rh = Math.min(26, (p.bottom - p.top - 18 - gapY * (v.rows.length - 1)) / v.rows.length);
   const x0 = (p.left + p.right - cw * cols - gaps) / 2, tall = v.rows.length * (rh + gapY) - gapY + 18;
   let y = p.top + (p.bottom - p.top - tall) / 3;
-  const mid = (p.left + p.right) / 2, desk = yy => { g.strokeRect(mid - 20, yy, 40, 11); put(g, '교탁', mid, yy + 5.7, 36, 5, false); sides(c, v).forEach((t, i) => put(g, t, mid + (i ? 1 : -1) * Math.max(32, (cw * cols + gaps) / 2 - 10), yy + 5.7, 20, 4.6, false)); };
+  const mid = (p.left + p.right) / 2, desk = yy => { g.strokeRect(mid - 20, yy, 40, 11); put(g, '교탁', mid, yy + 5.7, 36, 5, false); }, y0 = y;
   if (!v.desk) { desk(y); y += 18; }
   const who = Object.fromEntries(Object.entries(c.seat.at).map(([id, q]) => [q, id]));
   for (const r of v.rows) {
@@ -1425,6 +1477,8 @@ function seatPaper(c, land) {
     y += rh + gapY;
   }
   if (v.desk) desk(y + 4);
+  const end = v.desk ? y + 15 : y - gapY;
+  wallsOf(c, v).forEach((doors, i) => paperWall(g, i ? x0 + cw * cols + gaps + 4 : x0 - 13, y0, end - y0, doors));
   return [p.cv];
 }
 function tablePapers(c, k, land) {
