@@ -54,6 +54,7 @@ dialog p{margin:0 0 10px;white-space:pre-line}
 #page{max-width:1700px;margin:0 auto;padding:16px 20px;display:grid;grid-template-columns:minmax(0,1fr);gap:16px}
 .bar{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:end}
 .bar label{min-width:112px}
+.bar .only{flex:0 1 300px}
 .chk{display:flex;align-items:center;gap:8px;min-height:44px;min-width:0!important;color:var(--ink);font-size:17px;cursor:pointer}
 .chk input{width:22px;height:22px;min-height:0;margin:0;flex:none}
 .work{display:grid;gap:16px;align-items:start;grid-template-columns:minmax(0,1fr)}
@@ -62,7 +63,7 @@ dialog p{margin:0 0 10px;white-space:pre-line}
 .on{background:var(--mainbg);border-color:var(--main);color:var(--main);font-weight:700}
 .hint{min-height:44px;display:flex;flex-wrap:wrap;gap:8px;align-items:center;color:var(--sub);margin:0 0 12px}
 .hint b{color:var(--ink)}
-.seats{container-type:inline-size}
+.seats{container-type:inline-size;margin:0 auto}
 .grid{display:grid;gap:8px 0}
 .seat{min-width:0;min-height:72px;padding:4px 2px;line-height:1.25;font-size:var(--fs);font-weight:700;overflow-wrap:anywhere;display:flex;flex-direction:column;align-items:center;justify-content:center}
 .seat small{font-size:.78em;font-weight:400}
@@ -309,7 +310,13 @@ function save() {
   }
 }
 /* ───────── 화면 ───────── */
+/* 칸에 적고 바로 단추를 누르면, 칸의 change가 단추를 누르는 도중에 온다. 그때 다시 그리면 누른 것이 사라지므로 뗀 뒤에 그린다 */
+let held = false, late = false;
+addEventListener('mousedown', () => { held = true; }, true);
+addEventListener('mouseup', () => { held = false; if (late) setTimeout(render); }, true);
 function render() {
+  if (held) { late = true; return; }
+  late = false;
   showPage();
   const c = cur();
   $('clsBox').hidden = $('roster').hidden = !c;
@@ -714,7 +721,7 @@ function fix(c) {
   }
   const d = asObj(c.draw), draw = {};
   const solo = asObj(d.solo), so = list(solo.order);
-  draw.solo = { order: so, cur: so.includes(solo.cur) ? solo.cur : '' };
+  draw.solo = { order: so, cur: so.includes(solo.cur) ? solo.cur : '', only: fixOnly(solo.only) };
   for (const k of BOARDS) {
     const o = asObj(d[k]), order = list(o.order);
     const open = id => order.includes(id) && !placeOf(c, k, id);
@@ -722,7 +729,7 @@ function fix(c) {
     const queue = list(o.queue).filter(id => open(id) && id !== now);
     const rest = id => open(id) && id !== now && !queue.includes(id);
     /* 뽑혔지만 아직 고르지 않은 학생은 모두 보류로 본다 */
-    draw[k] = { order, cur: now, queue, hold: uniq([...list(o.hold), ...order]).filter(rest) };
+    draw[k] = { order, cur: now, queue, hold: uniq([...list(o.hold), ...order]).filter(rest), only: fixOnly(o.only) };
   }
   c.draw = draw;
 }
@@ -787,15 +794,30 @@ function orderFill(c, way) {
 
 /* 번호 뽑기: 자리·구역·역할을 고를 학생 */
 const pool = (c, k) => c.students.map(s => s.id).filter(id => !placeOf(c, k, id) && !c.draw[k].order.includes(id));
+/* 후보 번호 '1, 3, 5-10'을 읽는다. 잘못 적었으면 null, 비었으면 모두가 후보 */
+function readNos(v) {
+  const text = cleanText(v).replace(/번/g, '').replace(/\s*[-~]\s*/g, '-').replace(/[\s,.]+/g, ', ').replace(/^, |, $/g, ''), nos = [];
+  for (const t of text ? text.split(', ') : []) {
+    const m = t.match(/^(\d{1,2})(?:-(\d{1,2}))?$/);
+    if (!m) return null;
+    const a = Number(m[1]), b = Number(m[2] ?? m[1]);
+    for (let n = Math.min(a, b); n <= Math.max(a, b); n++) nos.push(n);
+  }
+  return { text, nos: uniq(nos) };
+}
+const fixOnly = v => { const t = cleanText(v).slice(0, 200); return readNos(t)?.text ?? ''; };
+const onlyIn = (only, left, no) => { const r = readNos(only); return r && r.nos.length ? left.filter(x => r.nos.includes(no(x))) : left; };
+/* 아직 뽑지 않은 학생 가운데 후보만 */
+const cands = (c, k) => onlyIn(c.draw[k].only, pool(c, k), id => stu(c, id).no);
 function drawNext(c, k) {
-  const d = c.draw[k], p = pool(c, k);
+  const d = c.draw[k], p = cands(c, k);
   if (d.cur) return;
   if (d.queue.length) d.cur = d.queue.shift();
   else if (p.length) { d.cur = p[rnd(p.length)]; d.order.push(d.cur); }
   else if (d.hold.length) d.cur = d.hold.shift();
 }
 function drawAll(c, k) {
-  const d = c.draw[k], p = shuffle(pool(c, k));
+  const d = c.draw[k], p = shuffle(cands(c, k));
   d.order.push(...p);
   d.queue.push(...p);
 }
@@ -808,7 +830,7 @@ function drawCancel(c, k, id) {
 
 /* 단독 뽑기에서 인원수와 결번을 직접 입력했을 때 */
 function fixFree(v) {
-  const f = asObj(v), o = { on: f.on === true, count: okNo(Number(f.count)) ? Number(f.count) : 30, gone: cleanText(f.gone).slice(0, 200) };
+  const f = asObj(v), o = { on: f.on === true, count: okNo(Number(f.count)) ? Number(f.count) : 30, gone: cleanText(f.gone).slice(0, 200), only: fixOnly(f.only) };
   const nos = freeNos(o);
   o.order = uniq(asArr(f.order)).filter(n => nos.includes(n));
   o.cur = o.order.includes(f.cur) ? f.cur : 0;
@@ -889,11 +911,25 @@ function methodBox(c, k) {
   }));
   return box(seat ? '2. 배치 방법' : '2. 배정 방법', tabs, ...methodBody(c, k, now));
 }
+/* 일부만 뽑을 때 적는 후보 번호 칸 */
+function onlyField(text, has, set) {
+  const i = keyed(el('input', { value: text, placeholder: '예: 1, 3, 5-10', autocomplete: 'off', maxLength: 200 }), 'only');
+  i.onchange = () => {
+    const r = readNos(i.value), bad = !r ? '후보 번호는 1, 3, 5-10처럼 입력해 주세요.' : r.nos.length && !r.nos.some(n => has.includes(n)) ? '뽑을 대상에 없는 번호입니다.' : '';
+    if (bad) { toast(bad); held = false; render(); return; }
+    const none = r.nos.filter(n => !has.includes(n));
+    if (none.length) toast(`없는 번호는 빼고 뽑습니다: ${none.join(', ')}`);
+    set(r.text);
+  };
+  return el('label', { className: 'only' }, '후보 번호 (비워 두면 모두)', i);
+}
 function methodBody(c, k, now) {
   const stop = blocked(c, k), seat = k === 'seat', word = seat ? '배치' : '배정';
   const note = t => el('p', { className: 'note', textContent: t });
   if (stop) return [note(stop)];
   const left = unplaced(c, k).length, movable = c.students.some(s => placeOf(c, k, s.id) && !(seat && isFixed(c, s.id)));
+  if (now === 'pick' && left) return [c.draw[k].queue.length ? note('뽑아 둔 순서가 끝나면 후보 번호를 바꿀 수 있습니다.')
+    : row(onlyField(c.draw[k].only, c.students.map(s => s.no), v => act(x => { x.draw[k].only = v; }))), note(`번호를 뽑으면 그 학생이 ${josa(KIND[k].pick, '을', '를')} 고릅니다.`)];
   if (now === 'pick') return [note(left ? `번호를 뽑으면 그 학생이 ${josa(KIND[k].pick, '을', '를')} 고릅니다.`
     : `모두 ${word}되어 있습니다. 학생이 새로 고르게 하려면 [모두 비우기]를 먼저 누르세요.`)];
   if (!left && !movable) return [note('모든 학생의 자리가 고정되어 있습니다.')];
@@ -1013,17 +1049,19 @@ function bigLabel(s) {
     : [el('div', { className: 'bigname', textContent: s.name })];
 }
 function drawPanel(c, k) {
-  const d = c.draw[k], p = pool(c, k), now = d.cur && stu(c, d.cur), stop = blocked(c, k);
+  const d = c.draw[k], p = cands(c, k), rest = pool(c, k).length - p.length, now = d.cur && stu(c, d.cur), stop = blocked(c, k);
+  const more = rest && !p.length && !d.queue.length, some = d.only && !more;
   const next = d.queue.length ? '다음 학생 부르기' : p.length ? '다음 번호 뽑기' : d.hold.length ? '보류한 학생 부르기' : '';
   const state = id => id === d.cur ? '고르는 중' : placeOf(c, k, id) ? KIND[k].done : d.queue.includes(id) ? '차례 기다림' : '보류';
   const box = el('section', { className: 'panel' }, el('h2', { textContent: '번호 뽑기' }));
-  box.append(el('div', { ariaLive: 'polite' }, ...(now ? bigLabel(now) : [el('div', { className: 'wait', textContent: stop || (next ? `남은 학생 ${p.length + d.queue.length}명` + (d.hold.length ? ` · 보류 ${d.hold.length}명` : '') : '모두 정했습니다') })])));
+  box.append(el('div', { ariaLive: 'polite' }, ...(now ? bigLabel(now) : [el('div', { className: 'wait', textContent: stop || (more ? '후보를 모두 뽑았습니다' : next ? `남은 ${some ? '후보' : '학생'} ${p.length + d.queue.length}명` + (d.hold.length ? ` · 보류 ${d.hold.length}명` : '') : '모두 정했습니다') })])));
   const b = el('div', { className: 'stack' });
   if (now) b.append(keyed(btn('보류', () => act(x => drawHold(x, k))), 'next'));
   else if (next && !stop) b.append(keyed(btn(next, () => { sel = ''; fixing = false; folded = true; act(x => drawNext(x, k)); toResult(); }, 'main'), 'next'));
-  if (p.length && !stop) b.append(keyed(btn('전체 순서 한 번에 뽑기', () => act(x => drawAll(x, k))), 'all'));
+  if (more && !now && !stop) b.append(keyed(btn(`나머지 ${rest}명 이어서 뽑기`, () => { sel = ''; fixing = false; folded = true; act(x => { x.draw[k].only = ''; drawNext(x, k); }); toResult(); }, next ? '' : 'main'), 'more'));
+  if (p.length && !stop) b.append(keyed(btn(d.only ? '후보 순서 한 번에 뽑기' : '전체 순서 한 번에 뽑기', () => act(x => drawAll(x, k))), 'all'));
   if (d.order.length) b.append(keyed(btn('뽑기 기록 초기화', async () => {
-    if (await openDialog({ title: '뽑기 기록 초기화', body: `${KIND[k].tab}의 뽑기 기록을 지울까요?\n이미 정한 ${josa(KIND[k].pick, '은', '는')} 그대로 둡니다.`, ok: '초기화' })) act(x => { x.draw[k] = {}; });
+    if (await openDialog({ title: '뽑기 기록 초기화', body: `${KIND[k].tab}의 뽑기 기록을 지울까요?\n이미 정한 ${josa(KIND[k].pick, '은', '는')} 그대로 둡니다.`, ok: '초기화' })) act(x => { x.draw[k] = { only: x.draw[k].only }; });
   }), 'reset'));
   box.append(b);
   if (d.order.length) box.append(el('ol', { className: 'rec' }, ...d.order.map((id, i) => {
@@ -1086,8 +1124,10 @@ function seatPage(c) {
     b.style.gridRow = y + 1;
     grid.append(keyed(b, 'p' + p));
   }));
-  const desk = el('div', { className: 'desk', textContent: '교탁' });
-  const body = c.students.length ? [v.desk ? '' : desk, el('div', { className: 'seats' }, grid), v.desk ? desk : ''] : [el('p', { textContent: blocked(c, 'seat') })];
+  const desk = el('div', { className: 'desk', textContent: '교탁' }), seats = el('div', { className: 'seats' }, grid);
+  /* 칸이 옆으로 길쭉하지 않게 너비의 2/3만 쓰되, 좁은 화면에서 이름이 들어갈 너비는 남긴다 */
+  seats.style.width = `max(66.67%, min(100%, ${cols * 100}px))`;
+  const body = c.students.length ? [v.desk ? '' : desk, seats, v.desk ? desk : ''] : [el('p', { textContent: blocked(c, 'seat') })];
   return [top, work(c, 'seat', tools, hintBar(c, 'seat'), ...body,
     c.seat.fixed.length ? el('p', { className: 'note', textContent: `노란 칸은 고정한 자리입니다(${c.seat.fixed.length}명).` }) : '', folded ? '' : leftBox(c, 'seat'))];
 }
@@ -1174,10 +1214,13 @@ function soloData(c) {
   const free = db.free.on || !c;
   const d = free ? db.free : c.draw.solo;
   const all = free ? freeNos(db.free) : c.students.map(s => s.id);
-  return { free, d, all, left: all.filter(x => !d.order.includes(x)), text: x => free ? x + '번' : label(stu(c, x)), title: free ? '번호 뽑기' : resTitle(c, 'solo') };
+  const rest = all.filter(x => !d.order.includes(x)), no = x => free ? x : stu(c, x).no;
+  return { free, d, all, rest, no, left: onlyIn(d.only, rest, no), text: x => free ? x + '번' : label(stu(c, x)), title: free ? '번호 뽑기' : resTitle(c, 'solo') };
 }
 function soloPage(c) {
-  const { free, d, all, left, text, title } = soloData(c);
+  const { free, d, all, rest, no, left, text, title } = soloData(c);
+  /* 누르는 순간의 자료로 뽑는다(후보 칸을 고치고 바로 누를 때도 맞게) */
+  const draw = every => done(() => { const { d, left } = soloData(c); if (!left.length) return; const x = every ? shuffle(left) : [left[rnd(left.length)]]; d.order.push(...x); d.cur = every ? (free ? 0 : '') : x[0]; });
   const done = fn => { fn(); save(); render(); };
   const bar = row(select('뽑을 대상', free ? 'f' : 'r', [...(c ? [['r', '명렬표']] : []), ['f', '직접 입력']], v => done(() => { db.free.on = v === 'f'; }), 'src'));
   if (free) {
@@ -1187,10 +1230,13 @@ function soloPage(c) {
     g.onchange = () => done(() => { db.free = fixFree({ ...db.free, gone: g.value }); });
     bar.append(el('label', {}, '인원수', n), el('label', {}, '결번', g), el('span', { className: 'chk', textContent: `1번 - ${all[all.length - 1]}번, ${all.length}명` }));
   }
+  if (all.length) bar.append(onlyField(d.only, all.map(no), v => done(() => { soloData(c).d.only = v; })));
   const run = row(), tools = row(...(free ? [] : showOpts()));
   if (left.length) run.append(
-    keyed(btn('한 명 뽑기', () => done(() => { d.cur = left[rnd(left.length)]; d.order.push(d.cur); }), 'main'), 'one'),
-    keyed(btn(d.order.length ? '남은 순서 한 번에 뽑기' : '전체 순서 한 번에 뽑기', () => done(() => { d.order.push(...shuffle(left)); d.cur = free ? 0 : ''; })), 'all'));
+    keyed(btn('한 명 뽑기', () => draw(false), 'main'), 'one'),
+    keyed(btn(d.only ? '후보 순서 한 번에 뽑기' : d.order.length ? '남은 순서 한 번에 뽑기' : '전체 순서 한 번에 뽑기', () => draw(true)), 'all'));
+  else if (rest.length) run.append(el('p', { className: 'note', textContent: '후보를 모두 뽑았습니다.' }),
+    keyed(btn(`나머지 ${rest.length}명 이어서 뽑기`, () => { soloData(c).d.only = ''; draw(false); }, 'main'), 'more'));
   else if (all.length) run.append(el('p', { className: 'note', textContent: '모두 뽑았습니다. 새로 뽑으려면 [뽑기 기록 초기화]를 누르세요.' }));
   if (d.order.length) tools.append(
     keyed(btn('뽑기 기록 초기화', async () => { if (await openDialog({ title: '뽑기 기록 초기화', body: '단독 뽑기 기록을 지울까요?', ok: '초기화' })) done(() => { d.order = []; d.cur = free ? 0 : ''; }); }), 'reset'));
@@ -1198,7 +1244,7 @@ function soloPage(c) {
   return [el('div', { className: 'steps' }, box('대상 고르기', bar), box('뽑기', run)), el('section', { className: 'res solo' }, resHead(title, d.order.length ? outBtn('solo') : ''), tools,
     all.length ? '' : el('p', { textContent: '기본 자료에서 학생 명렬표를 먼저 입력해 주세요.' }),
     show.length ? el('div', { className: 'show', ariaLive: 'polite' }, ...show) : '',
-    all.length ? el('p', { className: 'count', textContent: `뽑은 학생 ${d.order.length}명 · 남은 학생 ${left.length}명` }) : '',
+    all.length ? el('p', { className: 'count', textContent: `뽑은 학생 ${d.order.length}명 · 남은 학생 ${rest.length}명` + (d.only ? ` · 남은 후보 ${left.length}명` : '') }) : '',
     el('div', { className: 'order' }, ...d.order.map((x, i) => el('div', {}, el('small', { textContent: i + 1 + '번째' }), text(x)))))];
 }
 
