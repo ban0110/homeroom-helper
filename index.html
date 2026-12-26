@@ -743,6 +743,16 @@ function randomFill(c, k, all) {
   who.forEach((id, i) => { if (slots[i]) setPlace(c, k, id, slots[i]); });
 }
 
+/* 고정한 자리를 두고 번호순으로 앉힌다. 칸 번호 0은 창문 쪽(학생이 교탁을 볼 때 왼쪽)이다 */
+function orderFill(c, way) {
+  for (const s of c.students) if (!isFixed(c, s.id)) setPlace(c, 'seat', s.id, '');
+  const who = unplaced(c, 'seat');
+  /* 앉을 자리를 앞줄부터 정해 두므로, 어느 쪽부터 앉혀도 남는 자리는 맨 뒷줄에 온다 */
+  const seats = freeSeats(c).slice(0, who.length).map(p => p.split(',').map(Number));
+  if (way === 'window') seats.sort((a, b) => a[1] - b[1] || a[0] - b[0]);
+  who.forEach((s, i) => setPlace(c, 'seat', s.id, seats[i].join(',')));
+}
+
 /* 번호 뽑기: 자리·구역·역할을 고를 학생 */
 const pool = (c, k) => c.students.map(s => s.id).filter(id => !placeOf(c, k, id) && !c.draw[k].order.includes(id));
 function drawNext(c, k) {
@@ -836,6 +846,7 @@ function fillButtons(c, k) {
       sel = '';
       act(x => randomFill(x, k));
     }), 'main'), 'rand'),
+    k === 'seat' && keyed(btn('번호순 배치', guard(() => askOrder(movable))), 'order'),
     movable && keyed(btn('전체 다시 섞기', guard(async () => {
       if (!await openDialog({ title: '전체 다시 섞기', body: k === 'seat' ? '고정한 자리만 두고 모두 다시 섞을까요?' : '지금 배정을 지우고 모두 다시 섞을까요?', ok: '다시 섞기' })) return;
       sel = '';
@@ -845,6 +856,23 @@ function fillButtons(c, k) {
     keyed(btn(panelOn ? '번호 뽑기 닫기' : '번호 뽑기 띄우기', () => { panelOn = !panelOn; sel = ''; render(); if (panelOn) toResult(); }, panelOn ? 'on' : ''), 'panel'),
     keyed(btn('인쇄·저장', () => output(k)), 'out')
   ].filter(Boolean);
+}
+async function askOrder(movable) {
+  const how = {
+    window: '창문 쪽 세로줄의 맨 앞에서 시작해 뒤로 앉고, 다음 줄로 넘어갑니다.',
+    desk: '교탁과 가까운 맨 앞줄의 창문 쪽에서 시작해 옆으로 앉고, 뒷줄로 넘어갑니다.'
+  };
+  const note = el('p', { className: 'note', textContent: how.window, ariaLive: 'polite' });
+  const way = el('select', { onchange: () => { note.textContent = how[way.value]; } },
+    el('option', { value: 'window', textContent: '창문부터' }), el('option', { value: 'desk', textContent: '교탁부터' }));
+  const ok = await openDialog({
+    title: '번호순 배치', ok: '배치',
+    body: [el('label', {}, '앉는 순서', way), note, el('p', { className: 'note', textContent: '창문은 학생이 교탁을 볼 때 왼쪽입니다.' }),
+      ...(movable ? [el('p', { className: 'note', textContent: '고정한 자리만 두고 지금 배치를 바꿉니다.' })] : [])]
+  });
+  if (!ok) return;
+  sel = '';
+  act(c => orderFill(c, way.value));
 }
 async function clearAll(k) {
   const i = el('input', { type: 'checkbox', checked: true });
