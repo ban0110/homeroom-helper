@@ -86,7 +86,6 @@ dialog p{margin:0 0 10px;white-space:pre-line}
 .rec li{display:flex;gap:8px;align-items:center;border-bottom:1px solid var(--line);padding:4px 2px;min-height:44px}
 .rec li>span:first-child{flex:1;min-width:0}
 .rec em{font-style:normal;color:var(--sub);font-size:15px}
-.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:12px}
 .card{border:1.5px solid var(--line);border-radius:10px;padding:14px;display:grid;gap:8px;align-content:start}
 .card h3{margin:0;font-size:21px;display:flex;justify-content:space-between;gap:8px;overflow-wrap:anywhere}
 .card h3 span{font-size:17px;font-weight:400;white-space:nowrap}
@@ -1042,8 +1041,8 @@ function hintBar(c, k) {
       : btn('자리 고정', () => act(x => { x.seat.fixed.push(sel); })), 'fix'));
     if (at) box.append(btn('배정 취소', () => { if (lockMsg(c, k, sel)) return; const id = sel; sel = ''; act(x => setPlace(x, k, id, '')); }));
     box.append(btn('선택 해제', () => { sel = ''; render(); }));
-  } else if (k === 'role') box.append('학생을 역할로 끌어다 놓으세요. 명단으로 끌어 오면 배정이 취소됩니다.');
-  else if (c.students.some(x => placeOf(c, k, x.id))) box.append(k === 'seat' ? '학생을 누르면 옮기기, 바꾸기, 고정을 할 수 있습니다.' : '학생을 누르면 옮기거나 바꿀 수 있습니다.');
+  } else if (k !== 'seat') box.append((k === 'role' ? '학생을 역할로' : '학생을 구역으로') + ' 끌어다 놓으세요. 명단으로 끌어 오면 배정이 취소됩니다.');
+  else if (c.students.some(x => placeOf(c, k, x.id))) box.append('학생을 누르면 옮기기, 바꾸기, 고정을 할 수 있습니다.');
   else return '';
   return box;
 }
@@ -1064,8 +1063,8 @@ function work(c, k, tools, ...inner) {
 }
 const clearBtn = (c, k) => c.students.some(s => placeOf(c, k, s.id) && !(k === 'seat' && isFixed(c, s.id))) ? keyed(btn('모두 비우기', () => clearAll(k), 'end'), 'clear') : '';
 
-/* ───────── 끌어다 놓기(1인 1역할) ─────────
-   data-drag=학생 id를 data-drop=역할 id 위에 놓는다(빈 값은 학생 명단 = 배정 취소).
+/* ───────── 끌어다 놓기(청소 배치표, 1인 1역할) ─────────
+   data-drag=학생 id를 data-drop=구역·역할 id 위에 놓는다(빈 값은 학생 명단 = 배정 취소).
    손가락은 옆으로 밀거나 잠깐 누르고 있으면 끌리고, 바로 위아래로 밀면 화면이 굴러간다 */
 let drag = null, skipClick = false;
 function dragBegin() {
@@ -1247,28 +1246,25 @@ function boardPage(c, k) {
     box(`1. ${K.pick} 설정`, row(st === 'set' ? keyed(btn('설정 마치기', to('do'), blocked(c, k) ? '' : 'main'), 's2') : keyed(btn(`${K.pick} 고치기`, to('set')), 's1')), st === 'set' ? '' : sum),
     st === 'set' ? box('2. 배정 방법', el('p', { className: 'note', textContent: `${K.pick} 설정을 마치면 배정할 수 있습니다.` })) : methodBox(c, k));
   if (st === 'set') return [top, setBox(c, k)];
-  const now = curPick(c, k), lanes = k === 'role';
+  const now = curPick(c, k);
   const chip = (s, more) => {
     const b = keyed(btn(label(s), () => tapStudent(c, k, s.id), sel === s.id ? 'sel' : '', more), 'c' + s.id);
-    if (lanes && !now) b.dataset.drag = s.id;
+    if (!now) b.dataset.drag = s.id;
     return b;
   };
   const cards = c[k].items.map(i => {
     const who = inItem(c, k, i.id), isFull = who.length >= i.n;
     const card = el('div', { className: 'card' }, el('h3', {}, i.name, el('span', { textContent: `${who.length} / ${i.n}명${isFull ? ' 마감' : ''}` })), i.desc ? el('p', { textContent: i.desc }) : '',
       el('div', { className: 'chips' }, ...who.map(s => chip(s, { ariaLabel: full(s) }))));
-    if (lanes) card.dataset.drop = i.id;
+    card.dataset.drop = i.id;
     if (now || (sel && c[k].to[sel] !== i.id)) card.append(keyed(btn(isFull ? '인원이 찼습니다' : now ? `이 ${K.pick} 선택` : '여기로 옮기기',
       () => tapPlace(k, i.id, i.name), isFull ? '' : 'main', { disabled: isFull }), 'i' + i.id));
     return card;
   });
-  if (lanes) {
-    const left = unplaced(c, k), list = folded ? '' : el('div', { className: 'names' }, el('h3', { textContent: '학생 명단' }),
-      el('p', { textContent: left.length ? `아직 배정되지 않은 학생 ${left.length}명` : '모두 배정했습니다.' }), el('div', {}, ...left.map(s => chip(s))));
-    if (list) list.dataset.drop = '';
-    return [top, work(c, k, row(...showOpts(), clearBtn(c, k)), hintBar(c, k), el('div', { className: 'lanes' + (list ? ' two' : '') }, el('div', { className: 'rows' }, ...cards), list))];
-  }
-  return [top, work(c, k, row(...showOpts(), clearBtn(c, k)), hintBar(c, k), el('div', { className: 'cards' }, ...cards), folded ? '' : leftBox(c, k))];
+  const left = unplaced(c, k), list = folded ? '' : el('div', { className: 'names' }, el('h3', { textContent: '학생 명단' }),
+    el('p', { textContent: left.length ? `아직 배정되지 않은 학생 ${left.length}명` : '모두 배정했습니다.' }), el('div', {}, ...left.map(s => chip(s))));
+  if (list) list.dataset.drop = '';
+  return [top, work(c, k, row(...showOpts(), clearBtn(c, k)), hintBar(c, k), el('div', { className: 'lanes' + (list ? ' two' : '') }, el('div', { className: 'rows' }, ...cards), list))];
 }
 function setBox(c, k) {
   const K = KIND[k], err = el('p', { className: 'err' });
