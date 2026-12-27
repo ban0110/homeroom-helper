@@ -9,7 +9,7 @@
 <style>
 :root{--ink:#1c2733;--sub:#475467;--line:#9ca8b8;--soft:#eef2f6;--main:#0b5c6b;--mainbg:#e0f1f3;--bad:#a62216;--badbg:#fdeceA}
 *{box-sizing:border-box}
-body{margin:0;background:#f5f7f9;color:var(--ink);font:17px/1.55 "Malgun Gothic","Noto Sans KR",sans-serif}
+body{margin:0;background:#f5f7f9;color:var(--ink);font:17px/1.55 "Malgun Gothic","Noto Sans KR",sans-serif;word-break:keep-all}
 button,input,select{font:inherit;color:inherit;min-height:44px;border:1.5px solid var(--line);border-radius:8px;background:#fff;padding:6px 12px}
 button{cursor:pointer;touch-action:manipulation}
 button:hover{background:var(--soft)}
@@ -65,7 +65,7 @@ dialog p{margin:0 0 10px;white-space:pre-line}
 .hint b{color:var(--ink)}
 .seats{container-type:inline-size;margin:0 auto}
 .grid{display:grid;gap:8px 0}
-.seat{min-width:0;min-height:72px;padding:4px 2px;line-height:1.25;font-size:var(--fs);font-weight:700;overflow-wrap:anywhere;display:flex;flex-direction:column;align-items:center;justify-content:center}
+.seat{min-width:0;min-height:72px;padding:4px 0;line-height:1.25;font-size:var(--fs);font-weight:700;overflow-wrap:anywhere;display:flex;flex-direction:column;align-items:center;justify-content:center}
 .seat small{font-size:.78em;font-weight:400}
 .seat.empty{border-style:dashed;color:var(--sub);font-weight:400;font-size:15px}
 .seat.can{border:2.5px solid var(--main);background:var(--mainbg);color:var(--main);font-weight:700}
@@ -149,6 +149,7 @@ dialog p{margin:0 0 10px;white-space:pre-line}
 [data-drag]{touch-action:pan-y;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;cursor:grab}
 .drag{opacity:.4}
 .over{border-color:var(--main);background:var(--mainbg);box-shadow:0 0 0 2px var(--main)}
+.floor .seat.over{border:2.5px solid var(--main);background:var(--mainbg);box-shadow:0 0 0 3px var(--main)}
 .ghost{position:fixed;left:0;top:0;z-index:50;pointer-events:none;background:var(--main);color:#fff;font-size:19px;font-weight:700;border-radius:8px;padding:8px 16px;white-space:nowrap}
 @media(max-width:700px){.rows .card{grid-template-columns:minmax(0,1fr)}.rows .card .chips{grid-column:1;grid-row:auto}}
 @media(max-width:860px){.steps{grid-template-columns:minmax(0,1fr)}}
@@ -184,9 +185,9 @@ dialog p{margin:0 0 10px;white-space:pre-line}
   <nav aria-label="기능">
     <button data-tab="base">기본 자료</button>
     <button data-tab="seat">자리 배치</button>
-    <button data-tab="draw">번호 뽑기</button>
     <button data-tab="clean">청소 배치표</button>
     <button data-tab="role">1인 1역할</button>
+    <button data-tab="draw">번호 뽑기</button>
   </nav>
 </header>
 
@@ -475,8 +476,8 @@ async function makeCls() {
   render();
 }
 
-/* 가상 학생 30명이 든 '연습' 학급. 실제 학급과 따로 두며, 이미 있으면 그것을 연다. 결번(7번)도 하나 있다 */
-const DEMO = '가온 나래 다솜 라온 마루 바다 새별 아라 하람 하늘 가람 노을 다온 라미 미르 보람 샛별 아름 자람 초롱 한결 한별 해솔 도담 은솔 이든 슬기 윤슬 너울 푸른솔'.split(' ');
+/* 가상 학생 30명(세 글자 28명, 네 글자 2명)이 든 '연습' 학급. 실제 학급과 따로 두며, 이미 있으면 그것을 연다. 결번(7번)도 하나 있다 */
+const DEMO = '강가온 고나래 구다솜 권라온 김마루 나바다 남새별 노아라 류하람 문하늘 민가람 박노을 배다온 서라미 성미르 손보람 송샛별 신아름 안자람 양초롱 오한결 우한별 유해솔 윤도담 이은솔 임이든 장슬기 정윤슬 남궁너울 선우푸름'.split(' ');
 function openDemo() {
   const year = cur() ? cur().year : new Date().getFullYear(), sem = cur() ? cur().sem : 1;
   let c = db.classes.find(k => k.cls === '연습');
@@ -1068,7 +1069,7 @@ function hintBar(c, k) {
     if (at) box.append(btn('배정 취소', () => { if (lockMsg(c, k, sel)) return; const id = sel; sel = ''; act(x => setPlace(x, k, id, '')); }));
     box.append(btn('선택 해제', () => { sel = ''; render(); }));
   } else if (k !== 'seat') box.append((k === 'role' ? '학생을 역할로' : '학생을 구역으로') + ' 끌어다 놓으세요. 명단으로 끌어 오면 배정이 취소됩니다.');
-  else if (c.students.some(x => placeOf(c, k, x.id))) box.append('학생을 누르면 옮기기, 바꾸기, 고정을 할 수 있습니다.');
+  else if (c.students.some(x => placeOf(c, k, x.id))) box.append((methodOf(c, k) === 'pick' ? '학생을 끌어서 옮기거나 바꿀 수 있습니다. ' : '') + '학생을 누르면 옮기기, 바꾸기, 고정을 할 수 있습니다.');
   else return '';
   return box;
 }
@@ -1089,8 +1090,8 @@ function work(c, k, tools, ...inner) {
 }
 const clearBtn = (c, k) => c.students.some(s => placeOf(c, k, s.id) && !(k === 'seat' && isFixed(c, s.id))) ? keyed(btn('모두 비우기', () => clearAll(k), 'end'), 'clear') : '';
 
-/* ───────── 끌어다 놓기(청소 배치표, 1인 1역할) ─────────
-   data-drag=학생 id를 data-drop=구역·역할 id 위에 놓는다(빈 값은 학생 명단 = 배정 취소).
+/* ───────── 끌어다 놓기(청소 배치표, 1인 1역할, 자리를 학생이 직접 선택할 때) ─────────
+   data-drag=학생 id를 data-drop=구역·역할 id나 자리 위에 놓는다(빈 값은 학생 명단 = 배정 취소).
    손가락은 옆으로 밀거나 잠깐 누르고 있으면 끌리고, 바로 위아래로 밀면 화면이 굴러간다 */
 let drag = null, skipClick = false;
 function dragBegin() {
@@ -1128,6 +1129,13 @@ function dragEnd() {
 function dropTo(id, place, chip) {
   const c = cur(), k = tab, a = placeOf(c, k, id);
   if (place === a) return;
+  if (k === 'seat') {
+    const other = Object.keys(c.seat.at).find(x => c.seat.at[x] === place);
+    if (lockMsg(c, k, id, other)) return;
+    sel = '';
+    act(x => { if (other) setPlace(x, k, other, a); setPlace(x, k, id, place); });
+    return;
+  }
   sel = '';
   const item = c[k].items.find(i => i.id === place);
   if (!place) act(x => setPlace(x, k, id, ''));
@@ -1236,7 +1244,7 @@ function seatPage(c) {
       c.students.length ? keyed(btn(fixing ? '고정 마치기' : '자리 고정하기', () => { fixing = !fixing; sel = ''; render(); }, fixing ? 'on' : ''), 'fixing') : '')),
     methodBox(c, 'seat'));
   const tools = row(select('보는 방향', db.opts.view, [['desk', '교탁 기준'], ['student', '학생 기준']], v => { db.opts.view = v; save(); render(); }, 'view'), ...showOpts(), clearBtn(c, 'seat'));
-  const v = seatView(c), who = Object.fromEntries(Object.entries(c.seat.at).map(([id, p]) => [p, id])), now = curPick(c, 'seat');
+  const v = seatView(c), who = Object.fromEntries(Object.entries(c.seat.at).map(([id, p]) => [p, id])), now = curPick(c, 'seat'), pull = methodOf(c, 'seat') === 'pick' && !fixing;
   const grid = el('div', { className: 'grid' });
   /* 줄 사이를 띄우고, 짝 앉기에서는 짝끼리만 붙인다 */
   const aisle = Math.min(4, 16 / Math.max(1, pair ? cols / 2 - 1 : cols - 1)).toFixed(2) + 'cqw ';
@@ -1249,11 +1257,18 @@ function seatPage(c) {
       b = btn('', () => now ? toast('이미 선택된 자리입니다.') : tapStudent(c, 'seat', id), 'seat' + (isFixed(c, id) ? ' fixed' : '') + (sel === id ? ' sel' : ''));
       b.ariaLabel = full(s) + (isFixed(c, id) ? ' 고정한 자리' : '');
       if (db.opts.no) b.append(el(db.opts.name ? 'small' : 'span', { textContent: s.no }));
-      if (db.opts.name) b.append(s.name);
+      /* 네 글자부터는 글자를 줄여 이름이 중간에 끊기지 않게 한다 */
+      if (db.opts.name) {
+        const t = el('span', { textContent: s.name });
+        if (s.name.length > 3) t.style.fontSize = Math.max(.6, 3.5 / s.name.length).toFixed(2) + 'em';
+        b.append(t);
+      }
     } else {
       const can = now || (sel && !isFixed(c, sel));
       b = btn(can ? (now ? '선택' : '여기로') : '빈자리', () => tapPlace('seat', p), 'seat empty' + (can ? ' can' : ''));
     }
+    /* 직접 선택에서는 앉은 학생을 끌어 옮긴다(뽑힌 학생이 고르는 중에도) */
+    if (pull) { b.dataset.drop = p; if (s) b.dataset.drag = id; }
     b.style.gridColumn = x * 2 + 1;
     b.style.gridRow = y + 1;
     grid.append(keyed(b, 'p' + p));
