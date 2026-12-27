@@ -78,7 +78,12 @@ dialog p{margin:0 0 10px;white-space:pre-line}
 .window span{background:#fff;border:2px solid #3b7fb0;border-radius:6px;padding:12px 4px;color:#0f4a75}
 .doors{justify-content:space-between;background:linear-gradient(var(--line),var(--line)) center/8px 100% no-repeat}
 .doors span{display:flex;align-items:center;justify-content:center;height:76px;border:2.5px solid #8a5a2b;border-radius:6px;background:#f6e5cf;color:#5c3813}
-.desk{width:160px;margin:14px auto;border:1.5px solid var(--line);border-radius:8px;padding:8px;text-align:center;background:var(--soft)}
+.floor{display:flex;flex-direction:column;border:1.5px solid var(--line);border-radius:6px;overflow:hidden;background:#e6ebf0}
+.floor .seats{width:100%;padding:16px 12px}
+.floor .seat{box-shadow:0 2px 4px rgba(28,39,51,.28)}
+.floor .seat.empty:not(.can){background:#f5f7f9;box-shadow:none}
+.desk{padding:14px;background:#bfcad6}
+.desk span{display:flex;align-items:center;justify-content:center;width:max(200px,42%);height:76px;margin:0 auto;border:2.5px solid #4f3218;border-radius:8px;background:#7d5330;color:#fff;font-size:24px;font-weight:700;letter-spacing:.3em;text-indent:.3em;box-shadow:0 4px 8px rgba(28,39,51,.4)}
 .chips{display:flex;flex-wrap:wrap;gap:8px}
 .chips button{font-size:19px}
 .left{margin-top:18px;border-top:1.5px solid var(--line);padding-top:14px}
@@ -110,7 +115,7 @@ dialog p{margin:0 0 10px;white-space:pre-line}
 .solo .big{font-size:170px}
 .solo .bigname{font-size:56px}
 .solo .show{text-align:center;min-height:270px;display:grid;place-content:center}
-.order{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:8px;margin-top:16px}
+.order{display:grid;grid-template-columns:repeat(auto-fill,minmax(232px,1fr));gap:8px;margin-top:16px}
 .order div{border:1.5px solid var(--line);border-radius:8px;padding:8px 12px;font-size:22px;font-weight:700;overflow-wrap:anywhere}
 .order small{color:var(--sub);font-weight:400;font-size:15px;margin-right:10px}
 .wide{width:min(900px,96vw)}
@@ -1253,10 +1258,10 @@ function seatPage(c) {
     b.style.gridRow = y + 1;
     grid.append(keyed(b, 'p' + p));
   }));
-  const [wl, wr] = wallsOf(c, v).map(wall), desk = el('div', { className: 'desk', textContent: '교탁' }), seats = el('div', { className: 'seats' }, grid);
+  const [wl, wr] = wallsOf(c, v).map(wall), desk = el('div', { className: 'desk' }, el('span', { textContent: '교탁' })), seats = el('div', { className: 'seats' }, grid);
   /* 칸이 옆으로 길쭉하지 않게 너비의 2/3만 쓰되, 좁은 화면에서 이름이 들어갈 너비는 남긴다 */
-  const room = el('div', { className: 'room' }, wl, el('div', {}, v.desk ? '' : desk, seats, v.desk ? desk : ''), wr);
-  room.style.width = `min(100%, max(66.67%, ${cols * 100}px) + 104px)`;
+  const room = el('div', { className: 'room' }, wl, el('div', { className: 'floor' }, v.desk ? '' : desk, seats, v.desk ? desk : ''), wr);
+  room.style.width = `min(100%, max(66.67%, ${cols * 100}px) + 131px)`;
   const body = c.students.length ? [room] : [el('p', { textContent: blocked(c, 'seat') })];
   return [top, work(c, 'seat', tools, hintBar(c, 'seat'), ...body,
     c.seat.fixed.length ? el('p', { className: 'note', textContent: `노란 칸은 고정한 자리입니다(${c.seat.fixed.length}명).` }) : '', folded ? '' : leftBox(c, 'seat'))];
@@ -1384,7 +1389,12 @@ function soloPage(c) {
     all.length ? '' : el('p', { textContent: '기본 자료에서 학생 명렬표를 먼저 입력해 주세요.' }),
     show.length ? el('div', { className: 'show', ariaLive: 'polite' }, ...show) : '',
     all.length ? el('p', { className: 'count', textContent: `뽑은 학생 ${d.order.length}명 · 남은 학생 ${rest.length}명` + (d.only ? ` · 남은 후보 ${left.length}명` : '') }) : '',
-    el('div', { className: 'order' }, ...d.order.map((x, i) => el('div', {}, el('small', { textContent: i + 1 + '번째' }), text(x)))))];
+    el('div', { className: 'order' }, ...d.order.map((x, i) => {
+      /* 이름이 길면 글자를 줄여 한 줄에 둔다 */
+      const t = text(x), e = el('div', {}, el('small', { textContent: i + 1 + '번째' }), t);
+      if (t.length > 8) e.style.fontSize = Math.max(14, 176 / t.length) + 'px';
+      return e;
+    })))];
 }
 
 /* ───────── 인쇄·저장: A4 종이에 결과만 그린다 ───────── */
@@ -1455,16 +1465,26 @@ function seatPaper(c, land) {
   const p = newPage(resTitle(c, 'seat'), land), { g } = p, v = seatView(c), { pair, cols } = c.seat;
   const aisle = pair ? Math.min(10, 36 / Math.max(1, cols / 2 - 1)) : Math.min(8, 32 / Math.max(1, cols - 1)), near = pair ? 0 : aisle, gapY = 3;
   const gaps = v.cols.slice(1).reduce((a, _, i) => a + (pair && i % 2 === 1 ? aisle : near), 0);
-  const cw = Math.min(42, (p.right - p.left - 26 - gaps) / cols), rh = Math.min(26, (p.bottom - p.top - 18 - gapY * (v.rows.length - 1)) / v.rows.length);
-  const x0 = (p.left + p.right - cw * cols - gaps) / 2, tall = v.rows.length * (rh + gapY) - gapY + 18;
+  const cw = Math.min(42, (p.right - p.left - 26 - gaps) / cols), rh = Math.min(26, (p.bottom - p.top - 29 - gapY * (v.rows.length - 1)) / v.rows.length);
+  const x0 = (p.left + p.right - cw * cols - gaps) / 2, tall = v.rows.length * (rh + gapY) - gapY + 29;
   let y = p.top + (p.bottom - p.top - tall) / 3;
-  const mid = (p.left + p.right) / 2, desk = yy => { g.strokeRect(mid - 20, yy, 40, 11); put(g, '교탁', mid, yy + 5.7, 36, 5, false); }, y0 = y;
-  if (!v.desk) { desk(y); y += 18; }
+  const y0 = y, wide = cw * cols + gaps;
+  /* 바닥은 옅게, 교탁이 있는 앞쪽은 진하게 칠한다 */
+  const fill = (color, ...r) => { g.fillStyle = color; g.fillRect(...r); g.fillStyle = '#111'; };
+  fill('#eceff3', x0 - 3, y0, wide + 6, tall);
+  const front = v.desk ? y0 + tall - 20 : y0, dw = Math.min(80, wide * .6), dx = x0 + (wide - dw) / 2;
+  fill('#cbd3dc', x0 - 3, front, wide + 6, 20);
+  fill('#98a3af', dx + 1, front + 4, dw, 14);
+  fill('#e6cfb0', dx, front + 3, dw, 14);
+  g.strokeRect(dx, front + 3, dw, 14);
+  put(g, '교탁', dx + dw / 2, front + 10.3, dw - 4, 8, true);
+  y += v.desk ? 3 : 26;
   const who = Object.fromEntries(Object.entries(c.seat.at).map(([id, q]) => [q, id]));
   for (const r of v.rows) {
     let x = x0;
     v.cols.forEach((n, i) => {
       if (i) x += pair && i % 2 === 0 ? aisle : near;
+      fill('#fff', x, y, cw, rh);
       g.strokeRect(x, y, cw, rh);
       const s = who[r + ',' + n] && stu(c, who[r + ',' + n]);
       if (s) {
@@ -1476,9 +1496,7 @@ function seatPaper(c, land) {
     });
     y += rh + gapY;
   }
-  if (v.desk) desk(y + 4);
-  const end = v.desk ? y + 15 : y - gapY;
-  wallsOf(c, v).forEach((doors, i) => paperWall(g, i ? x0 + cw * cols + gaps + 4 : x0 - 13, y0, end - y0, doors));
+  wallsOf(c, v).forEach((doors, i) => paperWall(g, i ? x0 + cw * cols + gaps + 4 : x0 - 13, y0, tall, doors));
   return [p.cv];
 }
 function tablePapers(c, k, land) {
