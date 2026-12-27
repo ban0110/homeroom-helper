@@ -54,6 +54,7 @@ dialog p{margin:0 0 10px;white-space:pre-line}
 #page{max-width:1700px;margin:0 auto;padding:16px 20px;display:grid;grid-template-columns:minmax(0,1fr);gap:16px}
 .bar{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:end}
 .bar label{min-width:112px}
+dialog .bar+.bar{margin-top:14px}
 .bar .only{flex:0 1 300px}
 .chk{display:flex;align-items:center;gap:8px;min-height:44px;min-width:0!important;color:var(--ink);font-size:17px;cursor:pointer}
 .chk input{width:22px;height:22px;min-height:0;margin:0;flex:none}
@@ -1084,8 +1085,13 @@ function leftBox(c, k) {
 /* 학생이 고를 때 결과가 한 화면에 들어오게 한다 */
 const toResult = () => document.querySelector('.work')?.scrollIntoView({ block: 'start' });
 const resTitle = (c, k) => `${clsTitle(c)} ${k === 'solo' ? '번호 뽑기' : KIND[k].title}`;
-/* 인쇄물 제목과 저장하는 파일 이름에는 학기를 넣지 않는다 */
-const paperTitle = (c, k) => k === 'solo' && soloData(c).free ? '번호 뽑기' : `${c.year}학년도 ${c.cls} ${k === 'solo' ? '번호 뽑기' : KIND[k].title}`;
+/* 인쇄물 제목과 저장하는 파일 이름. 학기·분기·월은 [인쇄·저장] 창에서 고른 것만 넣는다(저장하지 않음) */
+const stamp = { sem: '', quarter: '', month: '' };
+const STAMPS = [['sem', '학기', [1, 2]], ['quarter', '분기', [1, 2, 3, 4]], ['month', '월', [3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 1, 2]]];
+function paperTitle(c, k) {
+  const free = k === 'solo' && soloData(c).free, when = STAMPS.map(([s, unit]) => stamp[s] && stamp[s] + unit);
+  return [free ? '' : c.year + '학년도', ...when, free ? '' : c.cls, k === 'solo' ? '번호 뽑기' : KIND[k].title].filter(Boolean).join(' ');
+}
 const resHead = (title, right) => el('div', { className: 'head' }, el('h2', { textContent: title }), right);
 function work(c, k, tools, ...inner) {
   const pick = methodOf(c, k) === 'pick';
@@ -1620,7 +1626,7 @@ async function preparePrint(papers, land) {
 function output(k) {
   const c = cur(), left = k === 'solo' ? 0 : unplaced(c, k).length;
   if (k !== 'solo' && (!c.students.length || (k !== 'seat' && !c[k].items.length))) { toast(blocked(c, k)); return; }
-  const name = paperTitle(c, k).replace(/[\\/:*?"<>|]/g, '-');
+  const name = () => paperTitle(cur(), k).replace(/[\\/:*?"<>|]/g, '-');
   const paper = el('div', { className: 'paper' });
   let papers;
   const show = () => {
@@ -1628,13 +1634,15 @@ function output(k) {
     paper.replaceChildren(...papers.map((cv, i) => el('img', { src: cv.toDataURL('image/png'), alt: `미리보기 ${i + 1}쪽` })));
   };
   const way = select('종이 방향', db.opts.land ? 'l' : 'p', [['p', '세로'], ['l', '가로']], v => { db.opts.land = v === 'l'; save(); show(); }, 'land');
+  const when = el('div', { className: 'bar' }, ...STAMPS.map(([s, unit, nos]) =>
+    select(unit, stamp[s], [['', '선택하지 않음'], ...nos.map(n => [n, n + unit])], v => { stamp[s] = v; show(); }, 'st-' + s)));
   const run = fn => async () => { try { await fn(); } catch (e) { toast('저장하거나 인쇄하지 못했습니다. 다시 해 주세요.'); } };
   show();
   const tools = el('div', { className: 'bar' }, way,
     btn('인쇄', run(async () => { await preparePrint(papers, db.opts.land); print(); }), 'main'),
-    btn('이미지로 저장', run(async () => { for (const [i, cv] of papers.entries()) saveBlob(await toBlob(cv, 'image/png'), name + (papers.length > 1 ? ` ${i + 1}쪽` : '') + '.png'); toast('이미지를 다운로드 폴더에 저장합니다.'); })),
-    btn('PDF로 저장', run(async () => { saveBlob(await makePdf(papers, db.opts.land), name + '.pdf'); toast('PDF를 다운로드 폴더에 저장합니다.'); })));
-  openDialog({ title: '인쇄·저장', body: [...(left ? [`아직 배정되지 않은 학생이 ${left}명 있습니다.`] : []), tools, paper], ok: '닫기', cancel: '', wide: true });
+    btn('이미지로 저장', run(async () => { for (const [i, cv] of papers.entries()) saveBlob(await toBlob(cv, 'image/png'), name() + (papers.length > 1 ? ` ${i + 1}쪽` : '') + '.png'); toast('이미지를 다운로드 폴더에 저장합니다.'); })),
+    btn('PDF로 저장', run(async () => { saveBlob(await makePdf(papers, db.opts.land), name() + '.pdf'); toast('PDF를 다운로드 폴더에 저장합니다.'); })));
+  openDialog({ title: '인쇄·저장', body: [...(left ? [`아직 배정되지 않은 학생이 ${left}명 있습니다.`] : []), when, tools, paper], ok: '닫기', cancel: '', wide: true });
 }
 
 /* ───────── 연결 ───────── */
