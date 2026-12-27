@@ -78,12 +78,7 @@ dialog p{margin:0 0 10px;white-space:pre-line}
 .window span{background:#fff;border:2px solid #3b7fb0;border-radius:6px;padding:12px 4px;color:#0f4a75}
 .doors{justify-content:space-between;background:linear-gradient(var(--line),var(--line)) center/8px 100% no-repeat}
 .doors span{display:flex;align-items:center;justify-content:center;height:76px;border:2.5px solid #8a5a2b;border-radius:6px;background:#f6e5cf;color:#5c3813}
-.floor{display:flex;flex-direction:column;border:1.5px solid var(--line);border-radius:6px;overflow:hidden;background:#e6ebf0}
-.floor .seats{width:100%;padding:16px 12px}
-.floor .seat{box-shadow:0 2px 4px rgba(28,39,51,.28)}
-.floor .seat.empty:not(.can){background:#f5f7f9;box-shadow:none}
-.desk{padding:14px;background:#bfcad6}
-.desk span{display:flex;align-items:center;justify-content:center;width:max(200px,42%);height:76px;margin:0 auto;border:2.5px solid #4f3218;border-radius:8px;background:#7d5330;color:#fff;font-size:24px;font-weight:700;letter-spacing:.3em;text-indent:.3em;box-shadow:0 4px 8px rgba(28,39,51,.4)}
+.desk{display:flex;align-items:center;justify-content:center;min-width:64px;max-width:100%;height:76px;margin:16px auto;border:1.5px solid #667485;border-radius:8px;background:#d3d9e0;font-size:20px;font-weight:700}
 .chips{display:flex;flex-wrap:wrap;gap:8px}
 .chips button{font-size:19px}
 .left{margin-top:18px;border-top:1.5px solid var(--line);padding-top:14px}
@@ -149,7 +144,7 @@ dialog p{margin:0 0 10px;white-space:pre-line}
 [data-drag]{touch-action:pan-y;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;cursor:grab}
 .drag{opacity:.4}
 .over{border-color:var(--main);background:var(--mainbg);box-shadow:0 0 0 2px var(--main)}
-.floor .seat.over{border:2.5px solid var(--main);background:var(--mainbg);box-shadow:0 0 0 3px var(--main)}
+.seat.over{border:2.5px solid var(--main);background:var(--mainbg);box-shadow:0 0 0 3px var(--main)}
 .ghost{position:fixed;left:0;top:0;z-index:50;pointer-events:none;background:var(--main);color:#fff;font-size:19px;font-weight:700;border-radius:8px;padding:8px 16px;white-space:nowrap}
 @media(max-width:700px){.rows .card{grid-template-columns:minmax(0,1fr)}.rows .card .chips{grid-column:1;grid-row:auto}}
 @media(max-width:860px){.steps{grid-template-columns:minmax(0,1fr)}}
@@ -1057,9 +1052,9 @@ async function tapPlace(k, place, name) {
 function hintBar(c, k) {
   const now = curPick(c, k), box = el('div', { className: 'hint' });
   const s = stu(c, now || sel);
-  if (now) box.append(el('b', { textContent: full(s) }), `학생이 고를 차례입니다. ${k === 'seat' ? '빈자리를' : '[이 ' + KIND[k].pick + ' 선택]을'} 누르세요.`);
+  if (now) box.append(el('b', { textContent: full(s) }), `학생이 고를 차례입니다. ${k === 'seat' ? '빈자리를' : '[이 ' + KIND[k].pick + ' 선택]을'} 누르거나 번호를 끌어다 놓으세요.`);
   else if (fixing) box.append(...(sel ? [el('b', { textContent: full(s) }), '학생을 앉힐 자리를 누르세요.']
-    : [unplaced(c, k).length ? '앉아 있는 학생을 누르면 바로 고정됩니다. 아직 자리가 없는 학생은 아래에서 이름을 누른 뒤 자리를 누르세요.' : '고정할 학생을 누르세요. 다시 누르면 풀립니다.']));
+    : [unplaced(c, k).length ? '앉아 있는 학생을 누르면 바로 고정됩니다. 아직 자리가 없는 학생은 아래에서 자리로 끌어다 놓으세요.' : '고정할 학생을 누르세요. 다시 누르면 풀립니다.']));
   else if (sel) {
     const at = placeOf(c, k, sel);
     box.append(el('b', { textContent: full(s) }), k === 'seat' ? '옮길 자리나 바꿀 학생을 누르세요.' : `옮길 ${KIND[k].pick}이나 바꿀 학생을 누르세요.`);
@@ -1070,14 +1065,21 @@ function hintBar(c, k) {
     box.append(btn('선택 해제', () => { sel = ''; render(); }));
   } else if (k !== 'seat') box.append((k === 'role' ? '학생을 역할로' : '학생을 구역으로') + ' 끌어다 놓으세요. 명단으로 끌어 오면 배정이 취소됩니다.');
   else if (c.students.some(x => placeOf(c, k, x.id))) box.append('학생을 끌어서 옮기거나 바꿀 수 있습니다. 학생을 누르면 옮기기, 바꾸기, 고정을 할 수 있습니다.');
+  else if (c.students.length && !folded) box.append('아래 명단의 학생을 자리로 끌어다 놓으세요.');
   else return '';
   return box;
 }
 function leftBox(c, k) {
   const left = unplaced(c, k);
   if (!left.length) return '';
-  return el('div', { className: 'left' }, el('p', { textContent: `아직 배정되지 않은 학생 ${left.length}명` }),
-    el('div', { className: 'chips' }, ...left.map(s => keyed(btn(label(s), () => tapStudent(c, k, s.id), sel === s.id ? 'sel' : ''), 'c' + s.id))));
+  const now = curPick(c, k), box = el('div', { className: 'left' }, el('p', { textContent: `아직 배정되지 않은 학생 ${left.length}명` }),
+    el('div', { className: 'chips' }, ...left.map(s => {
+      const b = keyed(btn(label(s), () => tapStudent(c, k, s.id), sel === s.id ? 'sel' : ''), 'c' + s.id);
+      if (!now || now === s.id) b.dataset.drag = s.id;
+      return b;
+    })));
+  box.dataset.drop = '';
+  return box;
 }
 /* 학생이 고를 때 결과가 한 화면에 들어오게 한다 */
 const toResult = () => document.querySelector('.work')?.scrollIntoView({ block: 'start' });
@@ -1099,7 +1101,7 @@ function dragBegin() {
   clearTimeout(g.wait);
   g.on = true;
   g.b.classList.add('drag');
-  g.ghost = el('div', { className: 'ghost', textContent: g.b.textContent });
+  g.ghost = el('div', { className: 'ghost', textContent: label(stu(cur(), g.id)) });
   document.body.append(g.ghost);
   g.roll = setInterval(() => {
     const by = g.y < 70 ? -12 : g.y > innerHeight - 70 ? 12 : 0;
@@ -1127,13 +1129,24 @@ function dragEnd() {
   g.to?.classList.remove('over');
 }
 function dropTo(id, place, chip) {
-  const c = cur(), k = tab, a = placeOf(c, k, id);
+  const c = cur(), k = tab, a = placeOf(c, k, id), now = curPick(c, k);
   if (place === a) return;
+  /* 뽑힌 학생은 눌러서 고를 때와 같이 확인을 거친다 */
+  if (id === now) {
+    const i = k === 'seat' ? null : c[k].items.find(x => x.id === place);
+    if (i ? inItem(c, k, place).length < i.n : freeSeats(c).includes(place)) tapPlace(k, place, i?.name);
+    else toast(i ? '인원이 찼습니다.' : '이미 선택된 자리입니다.');
+    return;
+  }
   if (k === 'seat') {
     const other = Object.keys(c.seat.at).find(x => c.seat.at[x] === place);
     if (lockMsg(c, k, id, other)) return;
     sel = '';
-    act(x => { if (other) setPlace(x, k, other, a); setPlace(x, k, id, place); });
+    act(x => {
+      if (other) setPlace(x, k, other, a);
+      setPlace(x, k, id, place);
+      if (fixing && place) x.seat.fixed.push(id);
+    });
     return;
   }
   sel = '';
@@ -1189,7 +1202,9 @@ function drawPanel(c, k) {
   const next = d.queue.length ? '다음 학생 부르기' : p.length ? '다음 번호 뽑기' : d.hold.length ? '보류한 학생 부르기' : '';
   const state = id => id === d.cur ? '고르는 중' : placeOf(c, k, id) ? KIND[k].done : d.queue.includes(id) ? '차례 기다림' : '보류';
   const box = el('section', { className: 'panel' }, el('h2', { textContent: '번호 뽑기' }));
-  box.append(el('div', { ariaLive: 'polite' }, ...(now ? bigLabel(now) : [el('div', { className: 'wait', textContent: stop || (more ? '후보를 모두 뽑았습니다' : next ? `남은 ${some ? '후보' : '학생'} ${p.length + d.queue.length}명` + (d.hold.length ? ` · 보류 ${d.hold.length}명` : '') : '모두 정했습니다') })])));
+  const face = el('div', { ariaLive: 'polite' }, ...(now ? bigLabel(now) : [el('div', { className: 'wait', textContent: stop || (more ? '후보를 모두 뽑았습니다' : next ? `남은 ${some ? '후보' : '학생'} ${p.length + d.queue.length}명` + (d.hold.length ? ` · 보류 ${d.hold.length}명` : '') : '모두 정했습니다') })]));
+  if (now) face.dataset.drag = now.id;
+  box.append(face);
   const b = el('div', { className: 'stack' });
   if (now) b.append(keyed(btn('보류', () => act(x => drawHold(x, k))), 'next'));
   else if (next && !stop) b.append(keyed(btn(next, () => { sel = ''; fixing = false; folded = true; act(x => drawNext(x, k)); toResult(); }, 'main'), 'next'));
@@ -1244,7 +1259,7 @@ function seatPage(c) {
       c.students.length ? keyed(btn(fixing ? '고정 마치기' : '자리 고정하기', () => { fixing = !fixing; sel = ''; render(); }, fixing ? 'on' : ''), 'fixing') : '')),
     methodBox(c, 'seat'));
   const tools = row(select('보는 방향', db.opts.view, [['desk', '교탁 기준'], ['student', '학생 기준']], v => { db.opts.view = v; save(); render(); }, 'view'), ...showOpts(), clearBtn(c, 'seat'));
-  const v = seatView(c), who = Object.fromEntries(Object.entries(c.seat.at).map(([id, p]) => [p, id])), now = curPick(c, 'seat'), pull = !fixing;
+  const v = seatView(c), who = Object.fromEntries(Object.entries(c.seat.at).map(([id, p]) => [p, id])), now = curPick(c, 'seat'), free = id => fixing && isFixed(c, id);
   const grid = el('div', { className: 'grid' });
   /* 줄 사이를 띄우고, 짝 앉기에서는 짝끼리만 붙인다 */
   const aisle = Math.min(4, 16 / Math.max(1, pair ? cols / 2 - 1 : cols - 1)).toFixed(2) + 'cqw ';
@@ -1268,15 +1283,19 @@ function seatPage(c) {
       b = btn(can ? (now ? '선택' : '여기로') : '빈자리', () => tapPlace('seat', p), 'seat empty' + (can ? ' can' : ''));
     }
     /* 앉은 학생을 끌어 옮긴다(뽑힌 학생이 고르는 중에도) */
-    if (pull) { b.dataset.drop = p; if (s) b.dataset.drag = id; }
+    b.dataset.drop = p;
+    if (s && !free(id)) b.dataset.drag = id;
     b.style.gridColumn = x * 2 + 1;
     b.style.gridRow = y + 1;
     grid.append(keyed(b, 'p' + p));
   }));
-  const [wl, wr] = wallsOf(c, v).map(wall), desk = el('div', { className: 'desk' }, el('span', { textContent: '교탁' })), seats = el('div', { className: 'seats' }, grid);
+  const [wl, wr] = wallsOf(c, v).map(wall), desk = el('div', { className: 'desk', textContent: '교탁' }), seats = el('div', { className: 'seats' }, grid);
   /* 칸이 옆으로 길쭉하지 않게 너비의 2/3만 쓰되, 좁은 화면에서 이름이 들어갈 너비는 남긴다 */
-  const room = el('div', { className: 'room' }, wl, el('div', { className: 'floor' }, v.desk ? '' : desk, seats, v.desk ? desk : ''), wr);
-  room.style.width = `min(100%, max(66.67%, ${cols * 100}px) + 131px)`;
+  const room = el('div', { className: 'room' }, wl, el('div', {}, v.desk ? '' : desk, seats, v.desk ? desk : ''), wr);
+  room.style.width = `min(100%, max(66.67%, ${cols * 100}px) + 104px)`;
+  /* 교탁 너비는 자리 한 칸 반 */
+  const pairs = pair ? cols / 2 : 0, gapN = pair ? pairs - 1 : cols - 1;
+  desk.style.width = `calc((${(100 - gapN * parseFloat(aisle)).toFixed(2)}% - ${pairs * 2}px) / ${cols} * 1.5)`;
   const body = c.students.length ? [room] : [el('p', { textContent: blocked(c, 'seat') })];
   return [top, work(c, 'seat', tools, hintBar(c, 'seat'), ...body,
     c.seat.fixed.length ? el('p', { className: 'note', textContent: `노란 칸은 고정한 자리입니다(${c.seat.fixed.length}명).` }) : '', folded ? '' : leftBox(c, 'seat'))];
@@ -1295,7 +1314,7 @@ function boardPage(c, k) {
   const now = curPick(c, k);
   const chip = (s, more) => {
     const b = keyed(btn(label(s), () => tapStudent(c, k, s.id), sel === s.id ? 'sel' : '', more), 'c' + s.id);
-    if (!now) b.dataset.drag = s.id;
+    if (!now || now === s.id || c[k].to[s.id]) b.dataset.drag = s.id;
     return b;
   };
   const cards = c[k].items.map(i => {
@@ -1480,26 +1499,23 @@ function seatPaper(c, land) {
   const p = newPage(resTitle(c, 'seat'), land), { g } = p, v = seatView(c), { pair, cols } = c.seat;
   const aisle = pair ? Math.min(10, 36 / Math.max(1, cols / 2 - 1)) : Math.min(8, 32 / Math.max(1, cols - 1)), near = pair ? 0 : aisle, gapY = 3;
   const gaps = v.cols.slice(1).reduce((a, _, i) => a + (pair && i % 2 === 1 ? aisle : near), 0);
-  const cw = Math.min(42, (p.right - p.left - 26 - gaps) / cols), rh = Math.min(26, (p.bottom - p.top - 29 - gapY * (v.rows.length - 1)) / v.rows.length);
-  const x0 = (p.left + p.right - cw * cols - gaps) / 2, tall = v.rows.length * (rh + gapY) - gapY + 29;
+  const cw = Math.min(42, (p.right - p.left - 26 - gaps) / cols), rh = Math.min(26, (p.bottom - p.top - 21 - gapY * (v.rows.length - 1)) / v.rows.length);
+  const x0 = (p.left + p.right - cw * cols - gaps) / 2, tall = v.rows.length * (rh + gapY) - gapY + 21;
   let y = p.top + (p.bottom - p.top - tall) / 3;
   const y0 = y, wide = cw * cols + gaps;
-  /* 바닥은 옅게, 교탁이 있는 앞쪽은 진하게 칠한다 */
-  const fill = (color, ...r) => { g.fillStyle = color; g.fillRect(...r); g.fillStyle = '#111'; };
-  fill('#eceff3', x0 - 3, y0, wide + 6, tall);
-  const front = v.desk ? y0 + tall - 20 : y0, dw = Math.min(80, wide * .6), dx = x0 + (wide - dw) / 2;
-  fill('#cbd3dc', x0 - 3, front, wide + 6, 20);
-  fill('#98a3af', dx + 1, front + 4, dw, 14);
-  fill('#e6cfb0', dx, front + 3, dw, 14);
-  g.strokeRect(dx, front + 3, dw, 14);
-  put(g, '교탁', dx + dw / 2, front + 10.3, dw - 4, 8, true);
-  y += v.desk ? 3 : 26;
+  /* 교탁은 회색으로, 너비는 자리 한 칸 반 */
+  const top = v.desk ? y0 + tall - 14 : y0, dw = Math.min(wide, cw * 1.5), dx = x0 + (wide - dw) / 2;
+  g.fillStyle = '#d3d9e0';
+  g.fillRect(dx, top, dw, 14);
+  g.fillStyle = '#111';
+  g.strokeRect(dx, top, dw, 14);
+  put(g, '교탁', dx + dw / 2, top + 7.3, dw - 4, 7, true);
+  if (!v.desk) y += 21;
   const who = Object.fromEntries(Object.entries(c.seat.at).map(([id, q]) => [q, id]));
   for (const r of v.rows) {
     let x = x0;
     v.cols.forEach((n, i) => {
       if (i) x += pair && i % 2 === 0 ? aisle : near;
-      fill('#fff', x, y, cw, rh);
       g.strokeRect(x, y, cw, rh);
       const s = who[r + ',' + n] && stu(c, who[r + ',' + n]);
       if (s) {
