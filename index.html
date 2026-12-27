@@ -1084,6 +1084,8 @@ function leftBox(c, k) {
 /* 학생이 고를 때 결과가 한 화면에 들어오게 한다 */
 const toResult = () => document.querySelector('.work')?.scrollIntoView({ block: 'start' });
 const resTitle = (c, k) => `${clsTitle(c)} ${k === 'solo' ? '번호 뽑기' : KIND[k].title}`;
+/* 인쇄물 제목과 저장하는 파일 이름에는 학기를 넣지 않는다 */
+const paperTitle = (c, k) => k === 'solo' && soloData(c).free ? '번호 뽑기' : `${c.year}학년도 ${c.cls} ${k === 'solo' ? '번호 뽑기' : KIND[k].title}`;
 const resHead = (title, right) => el('div', { className: 'head' }, el('h2', { textContent: title }), right);
 function work(c, k, tools, ...inner) {
   const pick = methodOf(c, k) === 'pick';
@@ -1496,7 +1498,7 @@ function paperWall(g, x, y, tall, doors) {
   g.restore();
 }
 function seatPaper(c, land) {
-  const p = newPage(resTitle(c, 'seat'), land), { g } = p, v = seatView(c), { pair, cols } = c.seat;
+  const p = newPage(paperTitle(c, 'seat'), land), { g } = p, v = seatView(c), { pair, cols } = c.seat;
   const aisle = pair ? Math.min(10, 36 / Math.max(1, cols / 2 - 1)) : Math.min(8, 32 / Math.max(1, cols - 1)), near = pair ? 0 : aisle, gapY = 3;
   const gaps = v.cols.slice(1).reduce((a, _, i) => a + (pair && i % 2 === 1 ? aisle : near), 0);
   const cw = Math.min(42, (p.right - p.left - 26 - gaps) / cols), rh = Math.min(26, (p.bottom - p.top - 21 - gapY * (v.rows.length - 1)) / v.rows.length);
@@ -1531,7 +1533,7 @@ function seatPaper(c, land) {
   return [p.cv];
 }
 function tablePapers(c, k, land) {
-  const K = KIND[k], title = resTitle(c, k);
+  const K = KIND[k], title = paperTitle(c, k);
   let p = newPage(title, land);
   const width = p.right - p.left, w = [.2, .3, .1, .4].map(r => r * width), room = p.bottom - p.top;
   const cells = c[k].items.map(i => {
@@ -1569,7 +1571,7 @@ function tablePapers(c, k, land) {
   return papers;
 }
 function soloPaper(c, land) {
-  const { d, text, title } = soloData(c), p = newPage(title, land), n = d.order.length;
+  const { d, text } = soloData(c), title = paperTitle(c, 'solo'), p = newPage(title, land), n = d.order.length;
   const most = land ? 5 : 3, cols = Math.min(most, Math.ceil(n / 8)), rows = Math.ceil(n / cols);
   const cw = (p.right - p.left) / most, x0 = (p.left + p.right - cw * cols) / 2, rh = Math.min(16, (p.bottom - p.top) / rows);
   d.order.forEach((id, i) => {
@@ -1618,7 +1620,7 @@ async function preparePrint(papers, land) {
 function output(k) {
   const c = cur(), left = k === 'solo' ? 0 : unplaced(c, k).length;
   if (k !== 'solo' && (!c.students.length || (k !== 'seat' && !c[k].items.length))) { toast(blocked(c, k)); return; }
-  const name = (k === 'solo' ? soloData(c).title : resTitle(c, k)).replace(/[\\/:*?"<>|]/g, '-');
+  const name = paperTitle(c, k).replace(/[\\/:*?"<>|]/g, '-');
   const paper = el('div', { className: 'paper' });
   let papers;
   const show = () => {
