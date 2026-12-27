@@ -1069,7 +1069,7 @@ function hintBar(c, k) {
     if (at) box.append(btn('배정 취소', () => { if (lockMsg(c, k, sel)) return; const id = sel; sel = ''; act(x => setPlace(x, k, id, '')); }));
     box.append(btn('선택 해제', () => { sel = ''; render(); }));
   } else if (k !== 'seat') box.append((k === 'role' ? '학생을 역할로' : '학생을 구역으로') + ' 끌어다 놓으세요. 명단으로 끌어 오면 배정이 취소됩니다.');
-  else if (c.students.some(x => placeOf(c, k, x.id))) box.append((methodOf(c, k) === 'pick' ? '학생을 끌어서 옮기거나 바꿀 수 있습니다. ' : '') + '학생을 누르면 옮기기, 바꾸기, 고정을 할 수 있습니다.');
+  else if (c.students.some(x => placeOf(c, k, x.id))) box.append('학생을 끌어서 옮기거나 바꿀 수 있습니다. 학생을 누르면 옮기기, 바꾸기, 고정을 할 수 있습니다.');
   else return '';
   return box;
 }
@@ -1090,7 +1090,7 @@ function work(c, k, tools, ...inner) {
 }
 const clearBtn = (c, k) => c.students.some(s => placeOf(c, k, s.id) && !(k === 'seat' && isFixed(c, s.id))) ? keyed(btn('모두 비우기', () => clearAll(k), 'end'), 'clear') : '';
 
-/* ───────── 끌어다 놓기(청소 배치표, 1인 1역할, 자리를 학생이 직접 선택할 때) ─────────
+/* ───────── 끌어다 놓기(청소 배치표, 1인 1역할, 자리 배치) ─────────
    data-drag=학생 id를 data-drop=구역·역할 id나 자리 위에 놓는다(빈 값은 학생 명단 = 배정 취소).
    손가락은 옆으로 밀거나 잠깐 누르고 있으면 끌리고, 바로 위아래로 밀면 화면이 굴러간다 */
 let drag = null, skipClick = false;
@@ -1244,7 +1244,7 @@ function seatPage(c) {
       c.students.length ? keyed(btn(fixing ? '고정 마치기' : '자리 고정하기', () => { fixing = !fixing; sel = ''; render(); }, fixing ? 'on' : ''), 'fixing') : '')),
     methodBox(c, 'seat'));
   const tools = row(select('보는 방향', db.opts.view, [['desk', '교탁 기준'], ['student', '학생 기준']], v => { db.opts.view = v; save(); render(); }, 'view'), ...showOpts(), clearBtn(c, 'seat'));
-  const v = seatView(c), who = Object.fromEntries(Object.entries(c.seat.at).map(([id, p]) => [p, id])), now = curPick(c, 'seat'), pull = methodOf(c, 'seat') === 'pick' && !fixing;
+  const v = seatView(c), who = Object.fromEntries(Object.entries(c.seat.at).map(([id, p]) => [p, id])), now = curPick(c, 'seat'), pull = !fixing;
   const grid = el('div', { className: 'grid' });
   /* 줄 사이를 띄우고, 짝 앉기에서는 짝끼리만 붙인다 */
   const aisle = Math.min(4, 16 / Math.max(1, pair ? cols / 2 - 1 : cols - 1)).toFixed(2) + 'cqw ';
@@ -1267,7 +1267,7 @@ function seatPage(c) {
       const can = now || (sel && !isFixed(c, sel));
       b = btn(can ? (now ? '선택' : '여기로') : '빈자리', () => tapPlace('seat', p), 'seat empty' + (can ? ' can' : ''));
     }
-    /* 직접 선택에서는 앉은 학생을 끌어 옮긴다(뽑힌 학생이 고르는 중에도) */
+    /* 앉은 학생을 끌어 옮긴다(뽑힌 학생이 고르는 중에도) */
     if (pull) { b.dataset.drop = p; if (s) b.dataset.drag = id; }
     b.style.gridColumn = x * 2 + 1;
     b.style.gridRow = y + 1;
