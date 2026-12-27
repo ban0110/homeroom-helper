@@ -55,6 +55,12 @@ dialog p{margin:0 0 10px;white-space:pre-line}
 .bar{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:end}
 .bar label{min-width:112px}
 dialog .bar+.bar{margin-top:14px}
+.memo{flex:1 1 200px}
+.kept{display:grid;gap:8px}
+.kept>div{display:flex;flex-wrap:wrap;gap:8px;align-items:center;border:1.5px solid var(--line);border-radius:8px;padding:8px 12px}
+.kept span{flex:1 1 220px}
+.kept b{display:block;font-size:19px}
+.kept small{color:var(--sub);font-size:15px}
 .bar .only{flex:0 1 300px}
 .chk{display:flex;align-items:center;gap:8px;min-height:44px;min-width:0!important;color:var(--ink);font-size:17px;cursor:pointer}
 .chk input{width:22px;height:22px;min-height:0;margin:0;flex:none}
@@ -194,10 +200,7 @@ dialog .bar+.bar{margin-top:14px}
       <div class="fields">
         <div id="clsBox" class="fields">
           <label>보관한 학급 고르기<select id="pick"></select></label>
-          <div class="two">
-            <label>학년도<input id="year" type="number" inputmode="numeric"></label>
-            <label>학기<select id="sem"><option value="1">1학기</option><option value="2">2학기</option></select></label>
-          </div>
+          <label>학년도<input id="year" type="number" inputmode="numeric"></label>
           <label>학급<input id="cls" maxlength="12" autocomplete="off"></label>
         </div>
         <button id="newCls">새 학급 만들기</button>
@@ -282,6 +285,7 @@ function openDialog({ title, body, ok = '확인', cancel = '취소', onOk, wide 
       if (r !== false) end(r);
     };
     d.onclose = () => end(null);
+    d.finish = end;
     document.body.append(d);
     d.showModal();
   });
@@ -292,8 +296,8 @@ const tell = (title, msg) => openDialog({ title, body: msg, cancel: '' });
 const emptyDb = () => ({ version: 1, current: '', opts: fixOpts(), free: fixFree(), classes: [] });
 let db;
 const cur = () => db.classes.find(c => c.id === db.current) || null;
-const clsTitle = c => `${c.year}학년도 ${c.sem}학기 ${c.cls}`;
-const sameCls = (a, b) => a.year === b.year && a.sem === b.sem && a.cls === b.cls;
+const clsTitle = c => `${c.year}학년도 ${c.cls}`;
+const sameCls = (a, b) => a.year === b.year && a.cls === b.cls;
 const sortSt = list => list.sort((a, b) => a.no - b.no);
 const okNo = n => Number.isInteger(n) && n >= 1 && n <= 99;
 const cleanText = s => String(s ?? '').replace(/\s+/g, ' ').trim();
@@ -310,8 +314,9 @@ function missing(students) {
 function checkDb(raw) {
   if (!raw || raw.version !== 1 || !Array.isArray(raw.classes)) throw new Error('형식');
   const classes = raw.classes.map(c => {
-    const o = { ...c, id: String(c.id), year: Number(c.year), sem: Number(c.sem), cls: cleanText(c.cls) };
-    if (!c.id || !Number.isInteger(o.year) || ![1, 2].includes(o.sem) || !o.cls || !Array.isArray(c.students)) throw new Error('학급');
+    const o = { ...c, id: String(c.id), year: Number(c.year), cls: cleanText(c.cls) };
+    delete o.sem;
+    if (!c.id || !Number.isInteger(o.year) || !o.cls || !Array.isArray(c.students)) throw new Error('학급');
     o.students = sortSt(c.students.map(s => ({ id: String(s.id), no: Number(s.no), name: cleanText(s.name) })));
     if (o.students.some(s => !s.id || !okNo(s.no) || !s.name)) throw new Error('학생');
     if (new Set(o.students.map(s => s.no)).size !== o.students.length) throw new Error('번호');
@@ -319,6 +324,9 @@ function checkDb(raw) {
     fix(o);
     return o;
   });
+  /* 예전 자료에는 학기가 있었다. 같은 학급이 학기마다 있으면 2학기 것의 이름에 학기를 붙여 둘 다 남긴다 */
+  const sem = raw.classes.map(c => Number(c.sem));
+  for (const a of classes.filter((x, i) => sem[i] === 2 && classes.some((b, j) => sem[j] === 1 && sameCls(x, b)))) a.cls += ' (2학기)';
   if (classes.some((a, i) => classes.some((b, j) => j > i && (sameCls(a, b) || a.id === b.id)))) throw new Error('학급');
   const current = classes.some(c => c.id === raw.current) ? raw.current : (classes[0]?.id || '');
   return { version: 1, current, opts: fixOpts(raw.opts), free: fixFree(raw.free), classes };
@@ -368,11 +376,10 @@ function render() {
   $('exp').disabled = !c;
   $('clsErr').textContent = $('stErr').textContent = '';
   if (!c) return;
-  const order = [...db.classes].sort((a, b) => b.year - a.year || b.sem - a.sem || a.cls.localeCompare(b.cls, 'ko', { numeric: true }));
+  const order = [...db.classes].sort((a, b) => b.year - a.year || a.cls.localeCompare(b.cls, 'ko', { numeric: true }));
   $('pick').replaceChildren(...order.map(k => el('option', { value: k.id, textContent: clsTitle(k) })));
   $('pick').value = c.id;
   $('year').value = c.year;
-  $('sem').value = c.sem;
   $('cls').value = c.cls;
   renderList();
 }
@@ -429,12 +436,12 @@ function noProblem(n, selfId) {
 function clsProblem(v, selfId) {
   if (!Number.isInteger(v.year) || v.year < 2000 || v.year > 2100) return '학년도를 네 자리 숫자로 입력해 주세요.';
   if (!v.cls) return '학급을 입력해 주세요. 예: 3-1';
-  if (db.classes.some(c => c.id !== selfId && sameCls(c, v))) return '같은 학년도, 학기, 학급이 이미 있습니다.';
+  if (db.classes.some(c => c.id !== selfId && sameCls(c, v))) return '같은 학년도와 학급이 이미 있습니다.';
   return '';
 }
 function editCls() {
   const c = cur();
-  const v = { year: Number($('year').value), sem: Number($('sem').value), cls: cleanText($('cls').value) };
+  const v = { year: Number($('year').value), cls: cleanText($('cls').value) };
   const msg = clsProblem(v, c.id);
   if (!msg) { Object.assign(c, v); save(); }
   render();
@@ -443,8 +450,6 @@ function editCls() {
 async function makeCls() {
   const now = new Date(), m = now.getMonth() + 1;
   const year = el('input', { type: 'number', inputMode: 'numeric', value: now.getFullYear() - (m < 3 ? 1 : 0) });
-  const sem = el('select', {}, el('option', { value: 1, textContent: '1학기' }), el('option', { value: 2, textContent: '2학기' }));
-  sem.value = m >= 3 && m < 8 ? 1 : 2;
   const cls = el('input', { maxLength: 12, placeholder: '예: 3-1', autocomplete: 'off' });
   const from = el('select', {}, el('option', { value: '', textContent: '가져오지 않음' }),
     ...db.classes.filter(k => k.students.length).map(k => el('option', { value: k.id, textContent: `${clsTitle(k)} (${k.students.length}명)` })));
@@ -453,11 +458,11 @@ async function makeCls() {
   const v = await openDialog({
     title: '새 학급 만들기', ok: '만들기',
     body: [el('div', { className: 'fields' },
-      el('div', { className: 'two' }, el('label', {}, '학년도', year), el('label', {}, '학기', sem)),
+      el('label', {}, '학년도', year),
       el('label', {}, '학급', cls),
       from.options.length > 1 ? el('label', {}, '명렬표 가져올 학급', from) : ''), err],
     onOk() {
-      const v = { year: Number(year.value), sem: Number(sem.value), cls: cleanText(cls.value) };
+      const v = { year: Number(year.value), cls: cleanText(cls.value) };
       err.textContent = clsProblem(v);
       return err.textContent ? false : v;
     }
@@ -475,10 +480,10 @@ async function makeCls() {
 /* 가상 학생 30명(세 글자 28명, 네 글자 2명)이 든 '연습' 학급. 실제 학급과 따로 두며, 이미 있으면 그것을 연다. 결번(7번)도 하나 있다 */
 const DEMO = '강가온 고나래 구다솜 권라온 김마루 나바다 남새별 노아라 류하람 문하늘 민가람 박노을 배다온 서라미 성미르 손보람 송샛별 신아름 안자람 양초롱 오한결 우한별 유해솔 윤도담 이은솔 임이든 장슬기 정윤슬 남궁너울 선우푸름'.split(' ');
 function openDemo() {
-  const year = cur() ? cur().year : new Date().getFullYear(), sem = cur() ? cur().sem : 1;
+  const year = cur() ? cur().year : new Date().getFullYear();
   let c = db.classes.find(k => k.cls === '연습');
   if (!c) {
-    c = { id: newId(), year, sem, cls: '연습', students: DEMO.map((name, i) => ({ id: newId(), no: i < 6 ? i + 1 : i + 2, name })) };
+    c = { id: newId(), year, cls: '연습', students: DEMO.map((name, i) => ({ id: newId(), no: i < 6 ? i + 1 : i + 2, name })) };
     db.classes.push(c);
   }
   db.current = c.id;
@@ -490,7 +495,7 @@ async function deleteCls() {
   const c = cur();
   if (!await openDialog({
     title: '학급 지우기', ok: '지우기',
-    body: [`${clsTitle(c)}의 학생 명렬표(${c.students.length}명)와 자리·청소·역할 배정, 뽑기 기록을 모두 지울까요?`, '지운 자료는 되돌릴 수 없습니다. 내보낸 자료 파일은 따로 지워야 합니다.']
+    body: [`${clsTitle(c)}의 학생 명렬표(${c.students.length}명)와 자리·청소·역할 배정, 저장한 배치, 뽑기 기록을 모두 지울까요?`, '지운 자료는 되돌릴 수 없습니다. 내보낸 자료 파일은 따로 지워야 합니다.']
   })) return;
   db.classes = db.classes.filter(k => k.id !== c.id);
   db.current = db.classes[0]?.id || '';
@@ -774,6 +779,8 @@ function fix(c) {
     draw[k] = { order, cur: now, queue, hold: uniq([...list(o.hold), ...order]).filter(rest), only: fixOnly(o.only) };
   }
   c.draw = draw;
+  /* 저장한 배치. 안의 내용은 불러올 때 위에서 맞춘다 */
+  c.saved = asArr(c.saved).filter(s => s && s.id && BOARDS.includes(s.k)).map(s => ({ id: String(s.id), k: s.k, at: cleanText(s.at).slice(0, 16), tag: fixTag(s.tag), data: asObj(s.data) }));
 }
 function placeOf(c, k, id) { return (k === 'seat' ? c.seat.at : c[k].to)[id] || ''; }
 function setPlace(c, k, id, place) {
@@ -1085,12 +1092,66 @@ function leftBox(c, k) {
 /* 학생이 고를 때 결과가 한 화면에 들어오게 한다 */
 const toResult = () => document.querySelector('.work')?.scrollIntoView({ block: 'start' });
 const resTitle = (c, k) => `${clsTitle(c)} ${k === 'solo' ? '번호 뽑기' : KIND[k].title}`;
-/* 인쇄물 제목과 저장하는 파일 이름. 학기·분기·월은 [인쇄·저장] 창에서 고른 것만 넣는다(저장하지 않음) */
-const stamp = { sem: '', quarter: '', month: '' };
+/* 표기: 인쇄물 제목·파일 이름과 저장한 배치의 이름에 넣을 것. 학년도와 학급은 넣는 것이 기본이고 나머지는 고르거나 적은 것만 넣는다.
+   stamp는 마지막에 고른 표기로, 프로그램을 닫을 때까지만 남는다 */
 const STAMPS = [['sem', '학기', [1, 2]], ['quarter', '분기', [1, 2, 3, 4]], ['month', '월', [3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 1, 2]]];
-function paperTitle(c, k) {
-  const free = k === 'solo' && soloData(c).free, when = STAMPS.map(([s, unit]) => stamp[s] && stamp[s] + unit);
-  return [free ? '' : c.year + '학년도', ...when, free ? '' : c.cls, k === 'solo' ? '번호 뽑기' : KIND[k].title].filter(Boolean).join(' ');
+function fixTag(v) {
+  const t = asObj(v), o = { year: t.year !== false, cls: t.cls !== false, memo: cleanText(t.memo).slice(0, 30) };
+  for (const [s, , nos] of STAMPS) o[s] = nos.includes(Number(t[s])) ? String(t[s]) : '';
+  return o;
+}
+const stamp = fixTag();
+const tagText = (c, t, free) => [!free && t.year && c.year + '학년도', ...STAMPS.map(([s, unit]) => t[s] && t[s] + unit), !free && t.cls && c.cls, t.memo].filter(Boolean).join(' ');
+const isFree = (c, k) => k === 'solo' && soloData(c).free;
+const paperTitle = (c, k) => (tagText(c, stamp, isFree(c, k)) + ' ' + (k === 'solo' ? '번호 뽑기' : KIND[k].title)).trim();
+/* 표기를 고르는 칸들과 자유 기입 칸 */
+function tagFields(c, t, free, onchange) {
+  const none = ['', '선택하지 않음'];
+  const flag = (s, name, text) => free ? '' : select(name, t[s] ? 'y' : '', [none, ['y', text]], v => { t[s] = v === 'y'; onchange(); }, 'st-' + s);
+  const memo = keyed(el('input', { value: t.memo, maxLength: 30, autocomplete: 'off', placeholder: '예: 중간고사' }), 'st-memo');
+  memo.oninput = () => { t.memo = cleanText(memo.value); };
+  memo.onchange = onchange;
+  return { picks: [flag('year', '학년도', c?.year + '학년도'), ...STAMPS.map(([s, unit, nos]) =>
+    select(unit, t[s], [none, ...nos.map(n => [n, n + unit])], v => { t[s] = v; onchange(); }, 'st-' + s)), flag('cls', '학급', c?.cls)],
+  memo: el('label', { className: 'memo' }, '자유 기입', memo) };
+}
+
+/* ───────── 배치 저장하기와 불러오기 ───────── */
+const keepWord = k => k === 'seat' ? '배치' : '배정';
+const copyOf = v => JSON.parse(JSON.stringify(v));
+const keptOf = (c, k) => c.saved.filter(s => s.k === k);
+const keptBtn = (c, k) => keptOf(c, k).length ? keyed(btn(`저장한 ${keepWord(k)} ${keptOf(c, k).length}개`, () => keptList(k)), 'kept') : '';
+const keepBtns = (c, k) => [c.students.some(s => placeOf(c, k, s.id)) ? keyed(btn(`지금 ${keepWord(k)} 저장`, () => keepNow(k)), 'keep') : '', keptBtn(c, k)];
+async function keepNow(k) {
+  const t = fixTag(stamp), f = tagFields(cur(), t, false, () => {});
+  if (!await openDialog({ title: `지금 ${keepWord(k)} 저장`, body: ['나중에 찾기 쉽게 표기할 것을 고르세요.', el('div', { className: 'bar' }, ...f.picks, f.memo)], ok: '저장' }) || !cur()) return;
+  const d = new Date(), p = n => String(n).padStart(2, '0');
+  Object.assign(stamp, t);
+  act(c => { c.saved.unshift({ id: newId(), k, at: `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`, tag: t, data: copyOf(c[k]) }); });
+  toast(`지금 ${josa(keepWord(k), '을', '를')} 저장했습니다. [저장한 ${keepWord(k)}]에서 다시 불러올 수 있습니다.`);
+}
+function keptList(k) {
+  const list = el('div', { className: 'kept' }), word = keepWord(k), name = s => tagText(cur(), s.tag) || '표기 없음';
+  const draw = () => list.replaceChildren(...keptOf(cur(), k).map(s => el('div', {}, el('span', {}, el('b', { textContent: name(s) }), el('small', { textContent: s.at + ' 저장' })),
+    btn('불러오기', async () => {
+      if (!await openDialog({ title: `저장한 ${word} 불러오기`, body: [name(s), `지금 ${josa(word, '과', '와')} 뽑기 기록은 사라지고 저장한 때로 돌아갑니다. 지금 것을 남기려면 먼저 저장하세요.`], ok: '불러오기' })) return;
+      sel = '';
+      fixing = folded = false;
+      act(c => { c[k] = copyOf(s.data); c.draw[k] = { only: c.draw[k].only }; });
+      if (k !== 'seat') step[k] = blocked(cur(), k) ? 'set' : 'do';
+      Object.assign(stamp, s.tag);
+      list.closest('dialog').finish(null);
+      render();
+      const left = unplaced(cur(), k).length;
+      toast(`저장한 ${josa(word, '을', '를')} 불러왔습니다.` + (left ? ` 배정되지 않은 학생이 ${left}명 있습니다.` : ''));
+    }),
+    btn('지우기', async () => {
+      if (!await openDialog({ title: `저장한 ${word} 지우기`, body: [name(s), '지우면 되돌릴 수 없습니다.'], ok: '지우기' })) return;
+      act(c => { c.saved = c.saved.filter(x => x.id !== s.id); });
+      if (keptOf(cur(), k).length) draw(); else list.closest('dialog').finish(null);
+    }))));
+  draw();
+  openDialog({ title: `저장한 ${word}`, body: list, ok: '닫기', cancel: '' });
 }
 const resHead = (title, right) => el('div', { className: 'head' }, el('h2', { textContent: title }), right);
 function work(c, k, tools, ...inner) {
@@ -1266,7 +1327,7 @@ function seatPage(c) {
       select('출입문 (학생이 교탁을 볼 때)', c.seat.door, [['right', '오른쪽'], ['left', '왼쪽']], v => act(x => { x.seat.door = v; }), 'door'),
       c.students.length ? keyed(btn(fixing ? '고정 마치기' : '자리 고정하기', () => { fixing = !fixing; sel = ''; render(); }, fixing ? 'on' : ''), 'fixing') : '')),
     methodBox(c, 'seat'));
-  const tools = row(select('보는 방향', db.opts.view, [['desk', '교탁 기준'], ['student', '학생 기준']], v => { db.opts.view = v; save(); render(); }, 'view'), ...showOpts(), clearBtn(c, 'seat'));
+  const tools = row(select('보는 방향', db.opts.view, [['desk', '교탁 기준'], ['student', '학생 기준']], v => { db.opts.view = v; save(); render(); }, 'view'), ...showOpts(), ...keepBtns(c, 'seat'), clearBtn(c, 'seat'));
   const v = seatView(c), who = Object.fromEntries(Object.entries(c.seat.at).map(([id, p]) => [p, id])), now = curPick(c, 'seat'), free = id => fixing && isFixed(c, id);
   const grid = el('div', { className: 'grid' });
   /* 줄 사이를 띄우고, 짝 앉기에서는 짝끼리만 붙인다 */
@@ -1316,7 +1377,7 @@ function boardPage(c, k) {
   const st = step[k], to = v => () => { step[k] = v; sel = ''; folded = false; render(); };
   const sum = el('p', { className: 'note', textContent: `${K.pick} ${c[k].items.length}개 · 설정 인원 ${gap(c, k) + c.students.length}명 · 학생 ${c.students.length}명` });
   const top = foldedBar(c, k) || el('div', { className: 'steps' },
-    box(`1. ${K.pick} 설정`, row(st === 'set' ? keyed(btn('설정 마치기', to('do'), blocked(c, k) ? '' : 'main'), 's2') : keyed(btn(`${K.pick} 고치기`, to('set')), 's1')), st === 'set' ? '' : sum),
+    box(`1. ${K.pick} 설정`, row(st === 'set' ? keyed(btn('설정 마치기', to('do'), blocked(c, k) ? '' : 'main'), 's2') : keyed(btn(`${K.pick} 고치기`, to('set')), 's1'), st === 'set' ? keptBtn(c, k) : ''), st === 'set' ? '' : sum),
     st === 'set' ? box('2. 배정 방법', el('p', { className: 'note', textContent: `${K.pick} 설정을 마치면 배정할 수 있습니다.` })) : methodBox(c, k));
   if (st === 'set') return [top, setBox(c, k)];
   const now = curPick(c, k);
@@ -1337,7 +1398,7 @@ function boardPage(c, k) {
   const left = unplaced(c, k), list = folded ? '' : el('div', { className: 'names' }, el('h3', { textContent: '학생 명단' }),
     el('p', { textContent: left.length ? `아직 배정되지 않은 학생 ${left.length}명` : '모두 배정했습니다.' }), el('div', {}, ...left.map(s => chip(s))));
   if (list) list.dataset.drop = '';
-  return [top, work(c, k, row(...showOpts(), clearBtn(c, k)), hintBar(c, k), el('div', { className: 'lanes' + (list ? ' two' : '') }, el('div', { className: 'rows' }, ...cards), list))];
+  return [top, work(c, k, row(...showOpts(), ...keepBtns(c, k), clearBtn(c, k)), hintBar(c, k), el('div', { className: 'lanes' + (list ? ' two' : '') }, el('div', { className: 'rows' }, ...cards), list))];
 }
 function setBox(c, k) {
   const K = KIND[k], err = el('p', { className: 'err' });
@@ -1634,11 +1695,12 @@ function output(k) {
     paper.replaceChildren(...papers.map((cv, i) => el('img', { src: cv.toDataURL('image/png'), alt: `미리보기 ${i + 1}쪽` })));
   };
   const way = select('종이 방향', db.opts.land ? 'l' : 'p', [['p', '세로'], ['l', '가로']], v => { db.opts.land = v === 'l'; save(); show(); }, 'land');
-  const when = el('div', { className: 'bar' }, ...STAMPS.map(([s, unit, nos]) =>
-    select(unit, stamp[s], [['', '선택하지 않음'], ...nos.map(n => [n, n + unit])], v => { stamp[s] = v; show(); }, 'st-' + s)));
+  const f = tagFields(c, stamp, isFree(c, k), () => show()), when = el('div', { className: 'bar' }, ...f.picks);
+  /* 자유 기입 칸에서 Enter를 눌러도 창이 닫히지 않게 한다 */
+  f.memo.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); e.target.blur(); } };
   const run = fn => async () => { try { await fn(); } catch (e) { toast('저장하거나 인쇄하지 못했습니다. 다시 해 주세요.'); } };
   show();
-  const tools = el('div', { className: 'bar' }, way,
+  const tools = el('div', { className: 'bar' }, f.memo, way,
     btn('인쇄', run(async () => { await preparePrint(papers, db.opts.land); print(); }), 'main'),
     btn('이미지로 저장', run(async () => { for (const [i, cv] of papers.entries()) saveBlob(await toBlob(cv, 'image/png'), name() + (papers.length > 1 ? ` ${i + 1}쪽` : '') + '.png'); toast('이미지를 다운로드 폴더에 저장합니다.'); })),
     btn('PDF로 저장', run(async () => { saveBlob(await makePdf(papers, db.opts.land), name() + '.pdf'); toast('PDF를 다운로드 폴더에 저장합니다.'); })));
@@ -1648,7 +1710,7 @@ function output(k) {
 /* ───────── 연결 ───────── */
 for (const b of document.querySelectorAll('nav button')) b.onclick = () => go(b.dataset.tab);
 $('pick').onchange = () => { db.current = $('pick').value; save(); render(); };
-$('year').onchange = $('sem').onchange = $('cls').onchange = editCls;
+$('year').onchange = $('cls').onchange = editCls;
 $('newCls').onclick = $('first').onclick = makeCls;
 $('delCls').onclick = deleteCls;
 $('demo').onclick = $('demo2').onclick = openDemo;
