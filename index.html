@@ -78,7 +78,7 @@ dialog p{margin:0 0 10px;white-space:pre-line}
 .window span{background:#fff;border:2px solid #3b7fb0;border-radius:6px;padding:12px 4px;color:#0f4a75}
 .doors{justify-content:space-between;background:linear-gradient(var(--line),var(--line)) center/8px 100% no-repeat}
 .doors span{display:flex;align-items:center;justify-content:center;height:76px;border:2.5px solid #8a5a2b;border-radius:6px;background:#f6e5cf;color:#5c3813}
-.desk{display:flex;align-items:center;justify-content:center;min-width:64px;max-width:100%;height:76px;margin:16px auto;border:1.5px solid #667485;border-radius:8px;background:#d3d9e0;font-size:20px;font-weight:700}
+.desk{display:flex;align-items:center;justify-content:center;min-width:64px;max-width:100%;height:76px;margin:16px auto;border:1.5px solid #667485;border-radius:8px;background:#d3d9e0;font-size:27px;font-weight:700}
 .chips{display:flex;flex-wrap:wrap;gap:8px}
 .chips button{font-size:19px}
 .left{margin-top:18px;border-top:1.5px solid var(--line);padding-top:14px}
@@ -1509,7 +1509,7 @@ function seatPaper(c, land) {
   g.fillRect(dx, top, dw, 14);
   g.fillStyle = '#111';
   g.strokeRect(dx, top, dw, 14);
-  put(g, '교탁', dx + dw / 2, top + 7.3, dw - 4, 7, true);
+  put(g, '교탁', dx + dw / 2, top + 7.4, dw - 4, 9, true);
   if (!v.desk) y += 21;
   const who = Object.fromEntries(Object.entries(c.seat.at).map(([id, q]) => [q, id]));
   for (const r of v.rows) {
