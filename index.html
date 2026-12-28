@@ -11,10 +11,11 @@
 *{box-sizing:border-box}
 body{margin:0;background:#f5f7f9;color:var(--ink);font:17px/1.55 "Malgun Gothic","Noto Sans KR",sans-serif;word-break:keep-all}
 button,input,select{font:inherit;color:inherit;min-height:44px;border:1.5px solid var(--line);border-radius:8px;background:#fff;padding:6px 12px}
+/* 손가락으로 누르면 눌린 색이 남으므로, 올려놓을 때의 색은 마우스에만 쓴다 */
 button{cursor:pointer;touch-action:manipulation}
-button:hover{background:var(--soft)}
+@media(hover:hover){button:hover{background:var(--soft)}}
 button.main{background:var(--main);border-color:var(--main);color:#fff;font-weight:700}
-button.main:hover{background:#094b57}
+@media(hover:hover){button.main:hover{background:#094b57}}
 button:disabled{color:var(--sub);background:var(--soft);cursor:default}
 :focus-visible{outline:3px solid #2f8fa3;outline-offset:1px}
 header{background:#fff;border-bottom:1.5px solid var(--line);padding:10px 20px;display:flex;flex-wrap:wrap;gap:8px 20px;align-items:center}
@@ -108,7 +109,7 @@ dialog .bar+.bar{margin-top:14px}
 .rec{list-style:none;margin:12px 0 0;padding:0;text-align:left;max-height:38vh;overflow:auto;border-top:1.5px solid var(--line)}
 .rec li{display:flex;gap:8px;align-items:center;border-bottom:1px solid var(--line);padding:4px 2px;min-height:44px}
 .rec .who{flex:1;min-width:0;text-align:left;border-color:transparent;background:none;padding:4px 5px;font-size:.95em;letter-spacing:-.02em}
-.rec .who:hover{background:var(--soft)}
+@media(hover:hover){.rec .who:hover{background:var(--soft)}}
 .rec .who.on{background:var(--mainbg);border-color:var(--main)}
 .rec em{font-style:normal;color:var(--sub);font-size:15px}
 .card{border:1.5px solid var(--line);border-radius:10px;padding:14px;display:grid;gap:8px;align-content:start}
@@ -143,8 +144,9 @@ dialog .bar+.bar{margin-top:14px}
 .order small{color:var(--main);font-weight:700;font-size:19px;margin-right:10px}
 .lots{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px;margin-top:16px}
 .lots button{display:grid;justify-items:center;gap:2px;padding:10px 8px}
-.lots span{font-size:20px;line-height:26px;white-space:nowrap}
-.lots b{font-size:30px;line-height:38px}
+.lots span{font-size:18px;line-height:22px}
+.lots strong{font-size:27px;line-height:34px;white-space:nowrap}
+.lots b{font-size:24px;line-height:32px}
 .lots .hit{background:var(--main);border-color:var(--main);color:#fff}
 .lots .miss{background:var(--soft)}
 .lots .miss b{font-weight:400}
@@ -177,7 +179,7 @@ main.start{grid-template-columns:minmax(0,1fr)}
 .step .note{margin:10px 0 0}
 .tabs{display:flex;flex-wrap:wrap;border-bottom:1.5px solid var(--line);margin-bottom:12px}
 .tabs button{border:0;border-bottom:4px solid transparent;border-radius:0;background:none;padding:6px 16px;color:var(--sub)}
-.tabs button:hover{background:var(--soft)}
+@media(hover:hover){.tabs button:hover{background:var(--soft)}}
 .tabs button[aria-pressed=true]{border-bottom-color:var(--main);color:var(--main);font-weight:700}
 .head{display:flex;flex-wrap:wrap;gap:8px 16px;justify-content:space-between;align-items:center;margin-bottom:12px}
 .head h2{margin:0;flex:1;text-align:center}
@@ -195,7 +197,7 @@ main.start{grid-template-columns:minmax(0,1fr)}
 .rows .card .chips{position:relative;z-index:1;pointer-events:none}
 .rows .card .chips button{pointer-events:auto}
 .cover{position:absolute;inset:0;width:100%;min-height:0;border:0;border-radius:9px;background:none}
-.cover:hover{background:rgba(11,92,107,.12)}
+@media(hover:hover){.cover:hover{background:rgba(11,92,107,.12)}}
 .cover:disabled{background:none}
 .card.can{border-color:var(--main);background:var(--mainbg);box-shadow:0 0 0 1px var(--main)}
 .card.can p{color:var(--ink)}
@@ -434,9 +436,21 @@ function refocus(draw) {
   draw();
   if (k) document.querySelector(`[data-k="${k}"]`)?.focus();
 }
+/* 브라우저가 화면을 다시 불러와도(태블릿에서 다른 앱에 다녀오거나 아래로 당겼을 때) 보던 화면을 잇는다. 창을 닫으면 사라진다 */
+const VIEW = 'damim-view';
+function keepView() { try { sessionStorage.setItem(VIEW, JSON.stringify({ tab, method, soloWay })); } catch (e) { /* 못 적으면 처음 화면에서 시작 */ } }
+function backView() {
+  let v = {};
+  try { v = asObj(JSON.parse(sessionStorage.getItem(VIEW))); } catch (e) { return; }
+  if (!cur()) return;
+  if (['seat', 'clean', 'role', 'draw'].includes(v.tab)) tab = v.tab;
+  for (const k of BOARDS) if (['random', 'pick'].includes(asObj(v.method)[k]) || k === 'seat' && asObj(v.method)[k] === 'order') method[k] = v.method[k];
+  if (v.soloWay === 'lot') soloWay = 'lot';
+}
 function render() {
   if (held) { late = true; return; }
   late = false;
+  keepView();
   showPage();
   const c = cur();
   $('clsBox').hidden = $('roster').hidden = !c;
@@ -1518,7 +1532,7 @@ function seatPage(c) {
       /* 네 글자부터는 글자를 줄여 이름이 중간에 끊기지 않게 한다 */
       if (db.opts.name) {
         const t = el('span', { textContent: s.name });
-        if (s.name.length > 3) t.style.fontSize = Math.max(.6, 3.5 / s.name.length).toFixed(2) + 'em';
+        if (s.name.length > 3) t.style.fontSize = `min(${Math.max(.6, 3.5 / s.name.length).toFixed(2)}em, ${(76 / cols / s.name.length).toFixed(2)}cqw)`;
         b.append(t);
       }
     } else if (offOf(c).includes(p)) {
@@ -1674,9 +1688,10 @@ function lotPage(c, bar, done) {
     el('div', { className: 'lots', ariaLive: 'polite' }, ...l.ids.map(x => {
       const open = l.open.includes(x), hit = open && l.hit.includes(x);
       const b = keyed(btn('', () => { if (!lots().open.includes(x)) done(() => lots().open.push(x)); }, open ? hit ? 'hit' : 'miss' : ''), 'l' + x), t = text(x);
-      const who = el('span', { textContent: t });
-      if (t.length > 6) who.style.fontSize = Math.max(14, 120 / t.length) + 'px';
-      b.append(who, el('b', { textContent: open ? hit ? '당첨' : '꽝' : '?' }));
+      /* 번호는 위에 작게, 이름은 아래에 크게. 긴 이름은 글자를 줄여 한 줄에 둔다 */
+      const s = free ? null : stu(c, x), both = s && db.opts.no && db.opts.name, big = both ? s.name : t, who = el('strong', { textContent: big });
+      if (big.length > 4) who.style.fontSize = Math.max(14, 116 / big.length) + 'px';
+      b.append(both ? el('span', { textContent: s.no }) : '', who, el('b', { textContent: open ? hit ? '당첨' : '꽝' : '?' }));
       return b;
     })))];
 }
@@ -1699,7 +1714,7 @@ function soloPage(c) {
     const g = keyed(el('input', { value: db.free.gone, placeholder: '예: 3, 17', autocomplete: 'off', maxLength: 200 }), 'fg');
     n.onchange = () => { if (okNo(Number(n.value))) setFree({ count: Number(n.value) }); else { n.value = db.free.count; toast('인원수는 1부터 99까지의 숫자로 입력해 주세요.'); } };
     g.onchange = () => setFree({ gone: g.value });
-    bar.append(el('label', {}, '인원수', n), el('label', {}, '결번', g), el('span', { className: 'chk', textContent: `1번 - ${all[all.length - 1]}번, ${all.length}명` }));
+    bar.append(el('label', { className: 'win' }, '인원수', n), el('label', {}, '결번', g), el('span', { className: 'chk', textContent: `1번 - ${all[all.length - 1]}번, ${all.length}명` }));
   }
   if (soloWay === 'lot') return lotPage(c, bar, done);
   if (all.length) bar.append(onlyField(d.only, all.map(no), v => done(() => { soloData(c).d.only = v; })));
@@ -1967,6 +1982,7 @@ addEventListener('storage', e => { if (e.key === KEY) { dropUndo(); load(); rend
 
 db = emptyDb();
 load();
+backView();
 render();
 </script>
 </body>
