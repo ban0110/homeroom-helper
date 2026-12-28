@@ -865,12 +865,8 @@ const isFixed = (c, id) => c.seat.fixed.includes(id);
 const unplaced = (c, k) => c.students.filter(s => !placeOf(c, k, s.id));
 const inItem = (c, k, itemId) => c.students.filter(s => c[k].to[s.id] === itemId);
 const offOf = c => c.seat.off || [];
-/* 금지한 자리를 빼고도 모두 앉을 수 있는 만큼 뒤로 늘린다 */
-function seatRows(c) {
-  let r = Math.max(1, ...Object.values(c.seat.at).map(p => Number(p.split(',')[0]) + 1));
-  while (r * c.seat.cols - offOf(c).filter(p => Number(p.split(',')[0]) < r).length < c.students.length) r++;
-  return r;
-}
+/* 줄은 학생 수로만 정한다. 자리를 금지해도 늘리지 않는다 */
+const seatRows = c => Math.max(1, Math.ceil(c.students.length / c.seat.cols), ...Object.values(c.seat.at).map(p => Number(p.split(',')[0]) + 1));
 function freeSeats(c) {
   const used = new Set([...Object.values(c.seat.at), ...offOf(c)]), out = [];
   for (let r = 0; r < seatRows(c); r++) for (let n = 0; n < c.seat.cols; n++) if (!used.has(r + ',' + n)) out.push(r + ',' + n);
@@ -899,6 +895,8 @@ function shuffle(list) {
   return a;
 }
 /* 아직 배정하지 않은 학생만 무작위로 배정. all이면 고정한 자리를 뺀 전체를 다시 섞는다 */
+/* 금지한 자리 때문에 남은 학생이 앉을 곳이 없을 때 */
+const noSeat = (c, k) => k === 'seat' && unplaced(c, k).length && !freeSeats(c).length ? '남은 자리가 없습니다. 금지한 자리를 풀면 앉힐 수 있습니다.' : '';
 /* 자동으로 앉힐 자리 n개. way 쪽 세로줄의 맨 앞에서 뒤로, 다음 줄로 가는 차례로 돌려준다.
    혼자 앉기는 마지막 세로줄의 맨 뒤부터 비운다. 한 줄이 통째로 빌 만큼 남거나 짝 앉기면 맨 뒷줄을 비운다 */
 function seatsToFill(c, way, n) {
@@ -921,7 +919,7 @@ function orderFill(c, way) {
   for (const s of c.students) if (!isFixed(c, s.id)) setPlace(c, 'seat', s.id, '');
   const who = unplaced(c, 'seat');
   const seats = seatsToFill(c, way, who.length);
-  who.forEach((s, i) => setPlace(c, 'seat', s.id, seats[i]));
+  who.forEach((s, i) => { if (seats[i]) setPlace(c, 'seat', s.id, seats[i]); });
 }
 
 /* 번호 뽑기: 자리·구역·역할을 고를 학생 */
@@ -1107,7 +1105,7 @@ function methodBody(c, k, now) {
       run(x => orderFill(x, orderWay))();
     }, 'main'), 'order')), note(ORDER[orderWay])];
   return [row(
-    left ? keyed(btn(movable ? `남은 학생 ${left}명 ${word}` : `무작위로 ${word}`, run(x => randomFill(x, k)), 'main'), 'rand') : '',
+    left && !noSeat(c, k) ? keyed(btn(movable ? `남은 학생 ${left}명 ${word}` : `무작위로 ${word}`, run(x => randomFill(x, k)), 'main'), 'rand') : '',
     movable ? keyed(btn('전체 다시 섞기', async () => {
       if (await openDialog({ title: '전체 다시 섞기', body: seat ? '고정한 자리만 두고 모두 다시 섞을까요?' : '지금 배정을 지우고 모두 다시 섞을까요?', ok: '다시 섞기' })) run(x => randomFill(x, k, true))();
     }), 'again') : '')];
@@ -1221,7 +1219,7 @@ addEventListener('resize', placeMenu);
 function leftBox(c, k) {
   const left = unplaced(c, k);
   if (!left.length) return '';
-  const now = curPick(c, k), box = el('div', { className: 'left' }, el('p', { textContent: `아직 배정되지 않은 학생 ${left.length}명` }),
+  const now = curPick(c, k), box = el('div', { className: 'left' }, el('p', { textContent: `아직 배정되지 않은 학생 ${left.length}명` + (noSeat(c, k) && ` · ${noSeat(c, k)}`) }),
     el('div', { className: 'chips' }, ...left.map(s => {
       const b = keyed(btn(label(s), () => tapStudent(c, k, s.id), sel === s.id ? 'sel' : ''), 'c' + s.id);
       if (!now || now === s.id || c.draw[k].order.includes(s.id)) b.dataset.drag = s.id;
@@ -1415,7 +1413,7 @@ function bigLabel(s) {
 }
 /* 번호를 뽑아도 화면이 바뀌거나 단추가 움직이지 않게, 뽑는 단추를 맨 위에 두고 번호가 나올 자리를 미리 비워 둔다 */
 function drawPanel(c, k) {
-  const d = c.draw[k], p = cands(c, k), rest = pool(c, k).length - p.length, now = d.cur && stu(c, d.cur), stop = blocked(c, k);
+  const d = c.draw[k], p = cands(c, k), rest = pool(c, k).length - p.length, now = d.cur && stu(c, d.cur), stop = blocked(c, k) || noSeat(c, k);
   const more = rest && !p.length && !d.queue.length, some = d.only && !more;
   const next = d.queue.length ? '다음 학생 부르기' : p.length ? '다음 번호 뽑기' : d.hold.length ? '보류한 학생 부르기' : '';
   const state = id => id === d.cur ? '고르는 중' : placeOf(c, k, id) ? KIND[k].done : d.queue.includes(id) ? '차례 기다림' : '보류';
