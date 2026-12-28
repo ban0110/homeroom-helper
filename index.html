@@ -84,6 +84,7 @@ dialog .bar+.bar{margin-top:14px}
 .seat{min-width:0;min-height:72px;padding:4px 0;line-height:1.25;font-size:var(--fs);font-weight:700;overflow-wrap:anywhere;display:flex;flex-direction:column;align-items:center;justify-content:center}
 .seat small{font-size:.78em;font-weight:400}
 .seat.empty{border-style:dashed;color:var(--sub);font-weight:400;font-size:15px}
+.seat.off{border-style:solid;background:#dfe4ea;color:var(--ink)}
 .seat.can{border:2.5px solid var(--main);background:var(--mainbg);color:var(--main);font-weight:700}
 .fixed{background:#fff3cd;border-color:#8a6100}
 .sel{outline:4px solid var(--main);outline-offset:1px}
@@ -820,6 +821,9 @@ function fix(c) {
     used.add(m[0]);
   }
   c.seat = { pair, cols, door: s.door === 'left' ? 'left' : 'right', at, fixed: list(s.fixed).filter(id => at[id]) };
+  /* 배정 금지 자리: 앉은 학생이 없고 지금 자리표 안에 있는 것만 */
+  c.seat.off = uniq(asArr(s.off).map(String)).filter(p => /^\d{1,2},\d$/.test(p) && Number(p.split(',')[1]) < cols && !used.has(p));
+  c.seat.off = c.seat.off.filter(p => Number(p.split(',')[0]) < seatRows(c));
   for (const k of ['clean', 'role']) {
     const b = asObj(c[k]);
     const items = asArr(b.items).filter(i => i && i.id && cleanText(i.name)).map(i => ({
@@ -860,9 +864,15 @@ function setPlace(c, k, id, place) {
 const isFixed = (c, id) => c.seat.fixed.includes(id);
 const unplaced = (c, k) => c.students.filter(s => !placeOf(c, k, s.id));
 const inItem = (c, k, itemId) => c.students.filter(s => c[k].to[s.id] === itemId);
-const seatRows = c => Math.max(1, Math.ceil(c.students.length / c.seat.cols), ...Object.values(c.seat.at).map(p => Number(p.split(',')[0]) + 1));
+const offOf = c => c.seat.off || [];
+/* 금지한 자리를 빼고도 모두 앉을 수 있는 만큼 뒤로 늘린다 */
+function seatRows(c) {
+  let r = Math.max(1, ...Object.values(c.seat.at).map(p => Number(p.split(',')[0]) + 1));
+  while (r * c.seat.cols - offOf(c).filter(p => Number(p.split(',')[0]) < r).length < c.students.length) r++;
+  return r;
+}
 function freeSeats(c) {
-  const used = new Set(Object.values(c.seat.at)), out = [];
+  const used = new Set([...Object.values(c.seat.at), ...offOf(c)]), out = [];
   for (let r = 0; r < seatRows(c); r++) for (let n = 0; n < c.seat.cols; n++) if (!used.has(r + ',' + n)) out.push(r + ',' + n);
   return out;
 }
@@ -871,7 +881,8 @@ const gap = (c, k) => c[k].items.reduce((a, i) => a + i.n, 0) - c.students.lengt
 function gapText(c, k) {
   if (!c[k].items.length) return `${josa(KIND[k].pick, '을', '를')} 먼저 추가해 주세요.`;
   const d = gap(c, k);
-  return d ? `설정 인원이 학생 수보다 ${Math.abs(d)}명 ${d > 0 ? '많습니다' : '적습니다'}. 인원을 맞춘 뒤 배정해 주세요.` : '';
+  /* 많은 것은 최대 인원을 적은 것으로 보고 그대로 배정한다 */
+  return d < 0 ? `설정 인원이 학생 수보다 ${-d}명 적습니다. 인원을 늘린 뒤 배정해 주세요.` : '';
 }
 /* 배정을 시작할 수 없는 까닭. 없으면 빈 글 */
 const blocked = (c, k) => !c.students.length ? '기본 자료에서 학생 명렬표를 먼저 입력해 주세요.' : k === 'seat' ? '' : gapText(c, k);
@@ -893,13 +904,15 @@ function shuffle(list) {
 function seatsToFill(c, way, n) {
   const side = (way === 'door') === (c.seat.door === 'right') ? -1 : 1, rows = seatRows(c);
   const byLine = (a, b) => side * (a[1] - b[1]) || a[0] - b[0], byRow = (a, b) => a[0] - b[0] || side * (a[1] - b[1]);
-  const lastLine = !c.seat.pair && rows * c.seat.cols - c.students.length < rows;
+  const lastLine = !c.seat.pair && rows * c.seat.cols - offOf(c).length - c.students.length < rows;
   return freeSeats(c).map(p => p.split(',').map(Number)).sort(lastLine ? byLine : byRow).slice(0, n).sort(byLine).map(p => p.join(','));
 }
 function randomFill(c, k, all) {
   if (all) for (const s of c.students) if (!(k === 'seat' && isFixed(c, s.id))) setPlace(c, k, s.id, '');
   const who = shuffle(unplaced(c, k).map(s => s.id));
-  const slots = k === 'seat' ? seatsToFill(c, 'window', who.length) : c[k].items.flatMap(i => Array(i.n - inItem(c, k, i.id).length).fill(i.id));
+  const slots = k === 'seat' ? seatsToFill(c, 'window', who.length) 
+    /* 설정 인원이 많으면 곳마다 한 명씩은 두고, 정한 인원에 비례해 고르게 채운다 */
+    : shuffle(c[k].items.flatMap(i => { const have = inItem(c, k, i.id).length; return Array.from({ length: i.n - have }, (_, j) => [i.id, have + j ? (have + j + .5) / i.n : 0]); })).sort((a, b) => a[1] - b[1]).map(x => x[0]);
   who.forEach((id, i) => { if (slots[i]) setPlace(c, k, id, slots[i]); });
 }
 
@@ -974,7 +987,7 @@ function fixOpts(v) {
 }
 
 /* ───────── 화면 공통 ───────── */
-let tab = 'base', sel = '', fixing = false;
+let tab = 'base', sel = '', fixing = false, banning = false;
 const step = {};
 const full = s => `${s.no}번 ${s.name}`;
 const label = s => [db.opts.no && s.no, db.opts.name && s.name].filter(Boolean).join(' ');
@@ -998,9 +1011,9 @@ function actBack(k, msg, fn) {
 /* 빠르게 두 번 눌러 뽑은 학생이 바로 보류되거나 두 명이 뽑히지 않게 한다 */
 let tapGap = 700, lastTap = 0;
 const once = fn => () => { const t = Date.now(); if (t - lastTap < tapGap) return; lastTap = t; fn(); };
-const curPick = (c, k) => !fixing && methodOf(c, k) === 'pick' ? c.draw[k].cur : '';
+const curPick = (c, k) => !fixing && !banning && methodOf(c, k) === 'pick' ? c.draw[k].cur : '';
 
-function go(t) { dropUndo(); tab = t; sel = ''; fixing = false; render(); scrollTo(0, 0); }
+function go(t) { dropUndo(); tab = t; sel = ''; fixing = banning = false; render(); scrollTo(0, 0); }
 function showPage() {
   for (const b of document.querySelectorAll('nav button')) {
     if (b.dataset.tab === tab) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current');
@@ -1059,7 +1072,7 @@ function methodBox(c, k) {
   const now = methodOf(c, k), seat = k === 'seat';
   const list = [['random', '무작위'], ...(seat ? [['order', '번호순']] : []), ['pick', '학생이 직접 선택']];
   const tabs = el('div', { className: 'tabs' }, ...list.map(([v, t]) => {
-    const b = keyed(btn(t, () => { method[k] = v; sel = ''; fixing = false; render(); }), 'm-' + v);
+    const b = keyed(btn(t, () => { method[k] = v; sel = ''; fixing = banning = false; render(); }), 'm-' + v);
     b.setAttribute('aria-pressed', v === now);
     return b;
   }));
@@ -1086,7 +1099,7 @@ function methodBody(c, k, now) {
     note(c.draw[k].queue.length ? '뽑아 둔 순서가 끝나면 후보 번호를 바꿀 수 있습니다.' : `번호를 뽑으면 그 학생이 ${josa(KIND[k].pick, '을', '를')} 고릅니다.`)];
   if (now === 'pick') return [note(`모두 ${word}되어 있습니다. 학생이 새로 고르게 하려면 [모두 비우기]를 먼저 누르세요.`)];
   if (!left && !movable) return [note('모든 학생의 자리가 고정되어 있습니다.')];
-  const run = fn => () => { sel = ''; fixing = false; if (movable) actBack(k, `${josa(word, '을', '를')} 바꿨습니다.`, fn); else act(fn); };
+  const run = fn => () => { sel = ''; fixing = banning = false; if (movable) actBack(k, `${josa(word, '을', '를')} 바꿨습니다.`, fn); else act(fn); };
   if (now === 'order') return [row(
     choice('앉는 순서', orderWay, [['window', '창문부터'], ['door', '앞문부터']], v => { orderWay = v; render(); }, 'way'),
     keyed(btn('번호순으로 배치', async () => {
@@ -1119,6 +1132,7 @@ function lockMsg(c, k, ...who) {
   return !!f;
 }
 function tapStudent(c, k, id) {
+  if (banning) return;
   if (curPick(c, k)) { toast(`뽑힌 학생이 ${josa(KIND[k].pick, '을', '를')} 고르거나 보류한 뒤에 옮길 수 있습니다.`); return; }
   const a = sel && placeOf(c, k, sel), b = placeOf(c, k, id);
   if (fixing && b) {
@@ -1137,11 +1151,18 @@ function tapStudent(c, k, id) {
   }
   render();
 }
+/* 배정 금지하기 중에 자리를 눌렀을 때. 앉은 학생은 명단으로 돌아간다 */
+function banSeat(p) {
+  const c = cur(), id = Object.keys(c.seat.at).find(x => c.seat.at[x] === p);
+  if (lockMsg(c, 'seat', id)) return;
+  const flip = x => { if (id) setPlace(x, 'seat', id, ''); x.seat.off = offOf(x).includes(p) ? x.seat.off.filter(o => o !== p) : [...offOf(x), p]; };
+  if (id) actBack('seat', '학생을 빼고 금지했습니다.', flip); else act(flip);
+}
 /* 번호 뽑기 목록의 학생을 눌렀을 때: 배정된 학생은 옮길 학생으로, 아니면 고를 차례로 */
 function tapDrawn(k, id) {
   const c = cur(), now = curPick(c, k);
   if (id === now) return;
-  fixing = false;
+  fixing = banning = false;
   if (!placeOf(c, k, id)) { sel = ''; act(x => drawTurn(x, k, id)); return; }
   if (sel === id) { sel = ''; render(); return; }
   sel = id;
@@ -1169,13 +1190,15 @@ async function tapPlace(k, place, name) {
 function hintBar(c, k) {
   const now = curPick(c, k), s = stu(c, now || sel), K = KIND[k], seat = k === 'seat';
   if (!c.students.length) return '';
-  const say = now ? `학생 차례입니다. ${seat ? '빈자리를' : `색칠한 ${josa(K.pick, '을', '를')}`} 누르거나 번호를 끌어다 놓으세요.`
+  const say = now ? `학생 차례입니다. ${seat ? '빈자리를 고르세요.' : `색칠한 ${josa(K.pick, '을', '를')} 누르거나 번호를 끌어다 놓으세요.`}`
+    : banning ? '배정하지 않을 자리를 누르세요. 다시 누르면 풀립니다.'
     : fixing ? (s ? '학생을 앉힐 자리를 누르세요.' : unplaced(c, k).length ? '앉은 학생을 누르면 고정됩니다. 자리가 없는 학생은 아래 명단에서 끌어다 놓으세요.' : '고정할 학생을 누르세요. 다시 누르면 풀립니다.')
     : s ? (seat ? '옮길 자리나 바꿀 학생을 누르세요.' : `옮길 ${josa(K.pick, '이나', '나')} 바꿀 학생을 누르세요.`)
     : !seat ? `학생을 ${K.pick === '역할' ? '역할로' : '구역으로'} 끌어다 놓으세요. 명단으로 끌어 오면 배정이 취소됩니다.`
     : c.students.some(x => placeOf(c, k, x.id)) ? '학생을 끌거나 눌러서 옮길 수 있습니다.' : '아래 명단의 학생을 자리로 끌어다 놓으세요.';
   return el('div', { className: 'hint' }, el('span', { className: 'say' }, s ? el('b', { textContent: full(s) }) : '', say),
-    seat ? keyed(btn(fixing ? '고정 마치기' : '자리 고정하기', () => { fixing = !fixing; sel = ''; render(); }, fixing ? 'on' : ''), 'fixing') : '');
+    seat ? keyed(btn(fixing ? '고정 마치기' : '자리 고정하기', () => { fixing = !fixing; banning = false; sel = ''; render(); }, fixing ? 'on' : ''), 'fixing') : '',
+    seat ? keyed(btn(banning ? '금지 마치기' : '배정 금지하기', () => { banning = !banning; fixing = false; sel = ''; render(); }, banning ? 'on' : ''), 'banning') : '');
 }
 /* 배정된 학생을 누르면 바로 아래에 할 일을 띄운다. 화면 밖으로 나가면 위에 띄운다 */
 function placeMenu() {
@@ -1257,7 +1280,7 @@ function keptList(k) {
     btn('불러오기', async () => {
       if (!await openDialog({ title: `저장한 ${word} 불러오기`, body: [name(s), `지금 ${josa(word, '과', '와')} 뽑기 기록은 사라지고 저장한 때로 돌아갑니다. 지금 것을 남기려면 먼저 저장하세요.`], ok: '불러오기' })) return;
       sel = '';
-      fixing = false;
+      fixing = banning = false;
       act(c => { c[k] = copyOf(s.data); c.draw[k] = { only: c.draw[k].only }; });
       if (k !== 'seat') step[k] = blocked(cur(), k) ? 'set' : 'do';
       Object.assign(stamp, s.tag);
@@ -1402,8 +1425,8 @@ function drawPanel(c, k) {
   const go = el('div', { className: 'stack go' }), b = el('div', { className: 'stack' });
   box.append(go, face, b);
   if (now) go.append(keyed(btn('보류', once(() => act(x => drawHold(x, k)))), 'next'));
-  else if (next && !stop) go.append(keyed(btn(next, once(() => { sel = ''; fixing = false; act(x => drawNext(x, k)); }), 'main'), 'next'));
-  if (more && !now && !stop) go.append(keyed(btn(`나머지 ${rest}명 이어서 뽑기`, once(() => { sel = ''; fixing = false; act(x => { x.draw[k].only = ''; drawNext(x, k); }); }), next ? '' : 'main'), 'more'));
+  else if (next && !stop) go.append(keyed(btn(next, once(() => { sel = ''; fixing = banning = false; act(x => drawNext(x, k)); }), 'main'), 'next'));
+  if (more && !now && !stop) go.append(keyed(btn(`나머지 ${rest}명 이어서 뽑기`, once(() => { sel = ''; fixing = banning = false; act(x => { x.draw[k].only = ''; drawNext(x, k); }); }), next ? '' : 'main'), 'more'));
   if (p.length && !stop) b.append(keyed(btn(d.only ? '후보 순서 한 번에 뽑기' : '전체 순서 한 번에 뽑기', () => act(x => drawAll(x, k))), 'all'));
   b.append(keyed(btn('뽑기 기록 초기화', async () => {
     if (await openDialog({ title: '뽑기 기록 초기화', body: `${KIND[k].tab}의 뽑기 기록을 지울까요?\n이미 정한 ${josa(KIND[k].pick, '은', '는')} 그대로 둡니다.`, ok: '초기화' })) act(x => { x.draw[k] = { only: x.draw[k].only }; });
@@ -1425,10 +1448,10 @@ function drawPanel(c, k) {
 async function setSeats(pair, cols) {
   let c = cur();
   if (pair && cols % 2) cols++;
-  if (cols !== c.seat.cols && Object.keys(c.seat.at).length) {
-    if (!await openDialog({ title: '줄 수 바꾸기', body: `줄 수를 ${cols}줄로 바꾸면 고정한 자리까지 모두 비웁니다. 바꿀까요?`, ok: '바꾸기' }) || !(c = again(c))) { render(); return; }
+  if (cols !== c.seat.cols && (Object.keys(c.seat.at).length || offOf(c).length)) {
+    if (!await openDialog({ title: '줄 수 바꾸기', body: `줄 수를 ${cols}줄로 바꾸면 고정하거나 금지한 자리까지 모두 비웁니다. 바꿀까요?`, ok: '바꾸기' }) || !(c = again(c))) { render(); return; }
     sel = '';
-    actBack('seat', '줄 수를 바꾸고 자리를 비웠습니다.', x => { x.seat.at = {}; Object.assign(x.seat, { pair, cols }); });
+    actBack('seat', '줄 수를 바꾸고 자리를 비웠습니다.', x => { x.seat.at = {}; x.seat.off = []; Object.assign(x.seat, { pair, cols }); });
     return;
   }
   Object.assign(c.seat, { pair, cols });
@@ -1466,7 +1489,7 @@ function seatPage(c) {
     const p = r + ',' + n, id = who[p], s = id && stu(c, id);
     let b;
     if (s) {
-      b = btn('', () => now ? toast('이미 선택된 자리입니다.') : tapStudent(c, 'seat', id), 'seat' + (isFixed(c, id) ? ' fixed' : '') + (sel === id ? ' sel' : ''));
+      b = btn('', () => banning ? banSeat(p) : now ? toast('이미 선택된 자리입니다.') : tapStudent(c, 'seat', id), 'seat' + (isFixed(c, id) ? ' fixed' : '') + (sel === id ? ' sel' : ''));
       b.ariaLabel = full(s) + (isFixed(c, id) ? ' 고정한 자리' : '');
       if (db.opts.no) b.append(el(db.opts.name ? 'small' : 'span', { textContent: s.no }));
       /* 네 글자부터는 글자를 줄여 이름이 중간에 끊기지 않게 한다 */
@@ -1475,13 +1498,15 @@ function seatPage(c) {
         if (s.name.length > 3) t.style.fontSize = Math.max(.6, 3.5 / s.name.length).toFixed(2) + 'em';
         b.append(t);
       }
+    } else if (offOf(c).includes(p)) {
+      b = btn('금지', () => banning ? banSeat(p) : toast('배정을 금지한 자리입니다. [배정 금지하기]를 누르면 풀 수 있습니다.'), 'seat empty off');
     } else {
       const can = now || (sel && !isFixed(c, sel));
-      b = btn(can ? (now ? '선택' : '여기로') : '빈자리', () => tapPlace('seat', p), 'seat empty' + (can ? ' can' : ''));
+      b = btn(can ? (now ? '선택' : '여기로') : '빈자리', () => banning ? banSeat(p) : tapPlace('seat', p), 'seat empty' + (can ? ' can' : ''));
     }
     /* 앉은 학생을 끌어 옮긴다(뽑힌 학생이 고르는 중에도) */
-    b.dataset.drop = p;
-    if (s && !free(id)) b.dataset.drag = id;
+    if (!offOf(c).includes(p)) b.dataset.drop = p;
+    if (s && !banning && !free(id)) b.dataset.drag = id;
     b.style.gridColumn = x * 2 + 1;
     b.style.gridRow = y + 1;
     grid.append(keyed(b, 'p' + p));
@@ -1567,7 +1592,7 @@ function setBox(c, k, finish) {
   const showSum = () => {
     const m = blocked(c, k), d = gap(c, k), some = c[k].items.length;
     sum.className = 'sum' + (m && some ? ' bad' : '');
-    sum.textContent = `설정 인원 ${d + c.students.length}명 · 학생 ${c.students.length}명` + (!some ? '' : !c.students.length ? ` - ${m}` : d ? ` - ${Math.abs(d)}명 ${d < 0 ? '더 필요합니다' : '많습니다'}` : ' - 인원이 맞습니다');
+    sum.textContent = `설정 인원 ${d + c.students.length}명 · 학생 ${c.students.length}명` + (!some ? '' : !c.students.length ? ` - ${m}` : d ? (d < 0 ? ` - ${-d}명 더 필요합니다` : ` - ${d}명 여유`) : ' - 인원이 맞습니다');
     /* 인원이 맞기 전에는 [추가], 맞으면 마치기가 진한 단추 */
     add.className = m ? 'main' : '';
     fin.className = m ? '' : 'main';
@@ -1723,7 +1748,8 @@ function seatPaper(c, land) {
     let x = x0;
     v.cols.forEach((n, i) => {
       if (i) x += pair && i % 2 === 0 ? aisle : near;
-      g.strokeRect(x, y, cw, rh);
+      /* 배정 금지 자리는 책상을 그리지 않는다 */
+      if (!offOf(c).includes(r + ',' + n)) g.strokeRect(x, y, cw, rh);
       const s = who[r + ',' + n] && stu(c, who[r + ',' + n]);
       if (s) {
         const both = db.opts.no && db.opts.name, size = Math.min(8, rh * .36, cw * .27);
