@@ -29,6 +29,14 @@ label{display:block;color:var(--sub);font-size:15px}
 label>input,label>select{display:block;width:100%;margin-top:3px;color:var(--ink);font-size:17px}
 .fields{display:grid;gap:12px}
 .two{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.cap{color:var(--sub);font-size:15px;margin-bottom:3px}
+.seg{display:inline-flex}
+.seg button{white-space:nowrap;border-radius:0;position:relative}
+.seg button:first-child{border-radius:8px 0 0 8px}
+.seg button:last-child{border-radius:0 8px 8px 0}
+.seg button+button{margin-left:-1.5px}
+.seg [aria-pressed=true]{background:var(--mainbg);border-color:var(--main);color:var(--main);font-weight:700;z-index:1}
+.seg :focus-visible{z-index:2}
 .row{display:flex;flex-wrap:wrap;gap:8px;align-items:end}
 .stack{display:grid;gap:8px}
 .note{color:var(--sub);font-size:15px;margin:12px 0 0}
@@ -929,6 +937,16 @@ function select(text, value, opts, onchange, k) {
   s.value = value;
   return el('label', {}, text, s);
 }
+/* 선택지가 두 개면 드롭다운 대신 나란한 단추로 늘 보인다 */
+function choice(text, value, opts, onchange, k) {
+  const g = keyed(el('div', { className: 'seg' }), k);
+  g.setAttribute('role', 'group');
+  g.setAttribute('aria-label', text);
+  const mark = v => { for (const b of g.children) b.setAttribute('aria-pressed', b.dataset.k === `${k}-${v}`); };
+  g.append(...opts.map(([v, t]) => keyed(btn(t, e => { if (e.currentTarget.getAttribute('aria-pressed') === 'true') return; mark(v); onchange(v); }), `${k}-${v}`)));
+  mark(value);
+  return el('div', {}, el('div', { className: 'cap', textContent: text }), g);
+}
 function showOpts() {
   return ['no', 'name'].map(p => {
     const i = keyed(el('input', { type: 'checkbox', checked: db.opts[p] }), 'opt' + p);
@@ -986,7 +1004,7 @@ function methodBody(c, k, now) {
   if (!left && !movable) return [note('모든 학생의 자리가 고정되어 있습니다.')];
   const run = fn => () => { sel = ''; fixing = false; act(fn); };
   if (now === 'order') return [row(
-    select('앉는 순서', orderWay, [['window', '창문부터'], ['door', '앞문부터']], v => { orderWay = v; render(); }, 'way'),
+    choice('앉는 순서', orderWay, [['window', '창문부터'], ['door', '앞문부터']], v => { orderWay = v; render(); }, 'way'),
     keyed(btn('번호순으로 배치', async () => {
       if (movable && !await openDialog({ title: '번호순 배치', body: '고정한 자리만 두고 지금 배치를 번호순으로 바꿀까요?', ok: '바꾸기' })) return;
       run(x => orderFill(x, orderWay))();
@@ -1109,12 +1127,17 @@ const paperTitle = (c, k) => (tagText(c, stamp, isFree(c, k)) + ' ' + (k === 'so
 /* 표기를 고르는 칸들과 자유 기입 칸 */
 function tagFields(c, t, free, onchange) {
   const none = ['', '선택하지 않음'];
-  const flag = (s, name, text) => free ? '' : select(name, t[s] ? 'y' : '', [none, ['y', text]], v => { t[s] = v === 'y'; onchange(); }, 'st-' + s);
+  const flag = (s, text) => {
+    if (free) return '';
+    const i = keyed(el('input', { type: 'checkbox', checked: t[s] }), 'st-' + s);
+    i.onchange = () => { t[s] = i.checked; onchange(); };
+    return el('label', { className: 'chk' }, i, text);
+  };
   const memo = keyed(el('input', { value: t.memo, maxLength: 30, autocomplete: 'off', placeholder: '예: 중간고사' }), 'st-memo');
   memo.oninput = () => { t.memo = cleanText(memo.value); };
   memo.onchange = onchange;
-  return { picks: [flag('year', '학년도', c?.year + '학년도'), ...STAMPS.map(([s, unit, nos]) =>
-    select(unit, t[s], [none, ...nos.map(n => [n, n + unit])], v => { t[s] = v; onchange(); }, 'st-' + s)), flag('cls', '학급', c?.cls)],
+  return { picks: [flag('year', c?.year + '학년도'), flag('cls', c?.cls), ...STAMPS.map(([s, unit, nos]) =>
+    select(unit, t[s], [none, ...nos.map(n => [n, n + unit])], v => { t[s] = v; onchange(); }, 'st-' + s))],
   memo: el('label', { className: 'memo' }, '자유 기입', memo) };
 }
 
@@ -1324,12 +1347,12 @@ function seatPage(c) {
   const { pair, cols } = c.seat, slim = foldedBar(c, 'seat');
   const top = slim || el('div', { className: 'steps' },
     box('1. 교실 모양', row(
-      select('앉기', pair ? 'p' : 's', [['s', '혼자 앉기'], ['p', '짝 앉기']], v => setSeats(v === 'p', cols), 'pair'),
+      choice('앉기', pair ? 'p' : 's', [['s', '혼자 앉기'], ['p', '짝 앉기']], v => setSeats(v === 'p', cols), 'pair'),
       select('줄 수', cols, Array.from({ length: 10 }, (_, i) => i + 1).filter(n => !pair || n % 2 === 0).map(n => [n, n + '줄']), v => setSeats(pair, Number(v)), 'cols'),
-      select('출입문 (학생이 교탁을 볼 때)', c.seat.door, [['right', '오른쪽'], ['left', '왼쪽']], v => act(x => { x.seat.door = v; }), 'door'),
+      choice('출입문 (학생이 교탁을 볼 때)', c.seat.door, [['left', '왼쪽'], ['right', '오른쪽']], v => act(x => { x.seat.door = v; }), 'door'),
       c.students.length ? keyed(btn(fixing ? '고정 마치기' : '자리 고정하기', () => { fixing = !fixing; sel = ''; render(); }, fixing ? 'on' : ''), 'fixing') : '')),
     methodBox(c, 'seat'));
-  const tools = row(select('보는 방향', db.opts.view, [['desk', '교탁 기준'], ['student', '학생 기준']], v => { db.opts.view = v; save(); render(); }, 'view'), ...showOpts(), ...keepBtns(c, 'seat'), clearBtn(c, 'seat'));
+  const tools = row(choice('보는 방향', db.opts.view, [['desk', '교탁 기준'], ['student', '학생 기준']], v => { db.opts.view = v; save(); render(); }, 'view'), ...showOpts(), ...keepBtns(c, 'seat'), clearBtn(c, 'seat'));
   const v = seatView(c), who = Object.fromEntries(Object.entries(c.seat.at).map(([id, p]) => [p, id])), now = curPick(c, 'seat'), free = id => fixing && isFixed(c, id);
   const grid = el('div', { className: 'grid' });
   /* 줄 사이를 띄우고, 짝 앉기에서는 짝끼리만 붙인다 */
@@ -1471,7 +1494,7 @@ function soloPage(c) {
   /* 누르는 순간의 자료로 뽑는다(후보 칸을 고치고 바로 누를 때도 맞게) */
   const draw = every => done(() => { const { d, left } = soloData(c); if (!left.length) return; const x = every ? shuffle(left) : [left[rnd(left.length)]]; d.order.push(...x); d.cur = every ? (free ? 0 : '') : x[0]; });
   const done = fn => { fn(); save(); render(); };
-  const bar = row(select('뽑을 대상', free ? 'f' : 'r', [...(c ? [['r', '명렬표']] : []), ['f', '직접 입력']], v => done(() => { db.free.on = v === 'f'; }), 'src'));
+  const bar = row(choice('뽑을 대상', free ? 'f' : 'r', [...(c ? [['r', '명렬표']] : []), ['f', '직접 입력']], v => done(() => { db.free.on = v === 'f'; }), 'src'));
   if (free) {
     const n = keyed(el('input', { type: 'number', inputMode: 'numeric', value: db.free.count }), 'fn');
     const g = keyed(el('input', { value: db.free.gone, placeholder: '예: 3, 17', autocomplete: 'off', maxLength: 200 }), 'fg');
@@ -1696,7 +1719,7 @@ function output(k) {
     papers = papersOf(k, db.opts.land);
     paper.replaceChildren(...papers.map((cv, i) => el('img', { src: cv.toDataURL('image/png'), alt: `미리보기 ${i + 1}쪽` })));
   };
-  const way = select('종이 방향', db.opts.land ? 'l' : 'p', [['p', '세로'], ['l', '가로']], v => { db.opts.land = v === 'l'; save(); show(); }, 'land');
+  const way = choice('종이 방향', db.opts.land ? 'l' : 'p', [['p', '세로'], ['l', '가로']], v => { db.opts.land = v === 'l'; save(); show(); }, 'land');
   const f = tagFields(c, stamp, isFree(c, k), () => show()), when = el('div', { className: 'bar' }, ...f.picks);
   /* 자유 기입 칸에서 Enter를 눌러도 창이 닫히지 않게 한다 */
   f.memo.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); e.target.blur(); } };
