@@ -103,15 +103,17 @@ dialog .bar+.bar{margin-top:14px}
 .wait{color:var(--sub);min-height:120px;display:grid;place-content:center}
 .rec{list-style:none;margin:12px 0 0;padding:0;text-align:left;max-height:38vh;overflow:auto;border-top:1.5px solid var(--line)}
 .rec li{display:flex;gap:8px;align-items:center;border-bottom:1px solid var(--line);padding:4px 2px;min-height:44px}
-.rec li>span:first-child{flex:1;min-width:0}
+.rec .who{flex:1;min-width:0;text-align:left;border-color:transparent;background:none;padding:4px 5px;font-size:.95em;letter-spacing:-.02em}
+.rec .who:hover{background:var(--soft)}
+.rec .who.on{background:var(--mainbg);border-color:var(--main)}
 .rec em{font-style:normal;color:var(--sub);font-size:15px}
 .card{border:1.5px solid var(--line);border-radius:10px;padding:14px;display:grid;gap:8px;align-content:start}
 .card h3{margin:0;font-size:21px;display:flex;justify-content:space-between;gap:8px;overflow-wrap:anywhere}
 .card h3 span{font-size:17px;font-weight:400;white-space:nowrap}
 .card p{margin:0;color:var(--sub);overflow-wrap:anywhere}
-.item{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,3fr) 84px auto;gap:6px;margin-bottom:6px;align-items:end}
+.item{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,3.4fr) 72px 64px;gap:4px 6px;margin-bottom:4px;align-items:end}
 .item input{width:100%}
-.sum{font-size:19px;margin:14px 0}
+.sum{font-size:19px;margin:0}
 .sum.bad{color:var(--bad);font-weight:700}
 .panel{--no:clamp(120px,min(15vw,24vh),230px);--nm:clamp(46px,min(5vw,8vh),76px)}
 .panel .face{min-height:calc(var(--no)*1.05 + var(--nm)*1.3);display:grid;grid-template-columns:minmax(0,1fr);align-content:center}
@@ -124,16 +126,42 @@ dialog .bar+.bar{margin-top:14px}
 .panel .stack button{font-size:20px;min-height:52px}
 .panel .stack .main{font-size:26px;min-height:68px}
 .panel .rec{font-size:20px;max-height:max(130px,calc(100vh - 660px))}
-.panel .rec em{font-size:16px}
+.panel .rec em{font-size:15px}
 .solo .big{font-size:170px}
 .solo .bigname{font-size:56px}
-.solo .show{text-align:center;min-height:270px;display:grid;place-content:center}
+.solo .run{justify-content:center;align-items:center;min-height:60px;margin-top:8px}
+.solo .run .main{font-size:24px;min-height:60px;padding:8px 32px}
+.solo .run .note{margin:0;font-size:17px}
+.solo .count{text-align:center}
+.solo .show{text-align:center;min-height:292px;display:grid;place-content:center}
 .order{display:grid;grid-template-columns:repeat(auto-fill,minmax(232px,1fr));gap:8px;margin-top:16px}
 .order div{border:1.5px solid var(--line);border-radius:8px;padding:8px 12px;font-size:22px;font-weight:700;overflow-wrap:anywhere}
 .order small{color:var(--sub);font-weight:400;font-size:15px;margin-right:10px}
 .wide{width:min(900px,96vw)}
 .paper{background:var(--soft);border-radius:8px;padding:12px;text-align:center;margin-top:12px;max-height:52vh;overflow:auto}
 .paper img{max-width:100%;max-height:48vh;border:1px solid var(--line);margin:0 4px}
+.apart{margin:18px 0 0;padding-top:12px;border-top:1.5px solid var(--line);text-align:right}
+.apart button{font-size:15px;min-height:40px;color:var(--sub)}
+#start{text-align:center;padding:20px 0 24px}
+#start button{font-size:21px;min-height:60px;padding:8px 28px}
+#goNext{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:center;margin-top:16px;border-top:1.5px solid var(--line);padding-top:16px}
+#goNext p{margin:0 8px 0 0}
+#goNext button{border-color:var(--main);color:var(--main);font-weight:700}
+main.start{grid-template-columns:minmax(0,1fr)}
+.start .side{order:1;width:min(560px,100%);margin:0 auto}
+.acts{justify-content:center;margin-top:18px;border-top:1.5px solid var(--line);padding-top:16px}
+.say{flex:1 1 240px;min-width:0}
+.say b{margin-right:8px}
+.res{position:relative}
+.menu{position:absolute;z-index:5;display:flex;gap:4px;background:#fff;border:2px solid var(--main);border-radius:8px;padding:4px;box-shadow:0 4px 14px rgba(20,30,40,.3)}
+.menu button{min-height:38px;padding:2px 10px;font-size:15px;white-space:nowrap}
+.set{width:min(860px,100%);margin:0 auto}
+.set .head h2{text-align:left}
+.set .tops{color:var(--sub);font-size:15px;margin-bottom:4px}
+.set input,.item button{min-height:40px;padding:4px 10px}
+.foot{position:sticky;bottom:0;z-index:2;background:#fff;border-top:1.5px solid var(--line);padding-top:8px;margin-top:8px}
+.set>.item,.set>.item input{scroll-margin-bottom:170px}
+.fin{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;justify-content:space-between;margin-top:4px;padding:8px 0 4px}
 .steps{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.6fr);gap:16px}
 .step .note{margin:10px 0 0}
 .tabs{display:flex;flex-wrap:wrap;border-bottom:1.5px solid var(--line);margin-bottom:12px}
@@ -152,7 +180,14 @@ dialog .bar+.bar{margin-top:14px}
 .rows .card h3{grid-column:1}
 .rows .card p{grid-column:1}
 .rows .card .chips{grid-column:2;grid-row:1/span 2}
-.rows .card>button{grid-column:1/-1}
+.rows .card{position:relative}
+.rows .card .chips{position:relative;z-index:1;pointer-events:none}
+.rows .card .chips button{pointer-events:auto}
+.cover{position:absolute;inset:0;width:100%;min-height:0;border:0;border-radius:9px;background:none}
+.cover:hover{background:rgba(11,92,107,.12)}
+.cover:disabled{background:none}
+.card.can{border-color:var(--main);background:var(--mainbg);box-shadow:0 0 0 1px var(--main)}
+.card.can p{color:var(--ink)}
 .names{border:1.5px solid var(--line);border-radius:10px;padding:12px;position:sticky;top:12px;max-height:calc(100vh - 24px);display:flex;flex-direction:column}
 .names h3{margin:0;font-size:19px}
 .names p{margin:4px 0 10px;word-break:keep-all;color:var(--sub);font-size:15px}
@@ -163,14 +198,13 @@ dialog .bar+.bar{margin-top:14px}
 .over{border-color:var(--main);background:var(--mainbg);box-shadow:0 0 0 2px var(--main)}
 .seat.over{border:2.5px solid var(--main);background:var(--mainbg);box-shadow:0 0 0 3px var(--main)}
 .ghost{position:fixed;left:0;top:0;z-index:50;pointer-events:none;background:var(--main);color:#fff;font-size:19px;font-weight:700;border-radius:8px;padding:8px 16px;white-space:nowrap}
-@media(max-width:700px){.rows .card{grid-template-columns:minmax(0,1fr)}.rows .card .chips{grid-column:1;grid-row:auto}}
+@media(max-width:700px){.tops{display:none}.item{grid-template-columns:minmax(0,1fr) 72px 64px;margin-bottom:10px}.item .d{grid-column:1/-1;grid-row:2}.rows .card{grid-template-columns:minmax(0,1fr)}.rows .card .chips{grid-column:1;grid-row:auto}}
 @media(max-width:860px){main{grid-template-columns:minmax(0,1fr);padding:12px}.steps{grid-template-columns:minmax(0,1fr)}}
 #print{display:none}
 @media(max-width:1000px){
  .work.with{grid-template-columns:minmax(0,1fr)}
  .work.with .panel{order:-1;position:static}
  .panel .rec{height:170px}
- .item{grid-template-columns:minmax(0,1fr) 84px auto}.item .d{grid-column:1/-1;grid-row:2}
 }
 @media(min-width:600px) and (max-width:1000px){
  .panel{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:0 20px;align-items:center}
@@ -212,11 +246,11 @@ dialog .bar+.bar{margin-top:14px}
           <label>학년도<input id="year" type="number" inputmode="numeric"></label>
           <label>학급<input id="cls" maxlength="12" autocomplete="off"></label>
         </div>
+        <p class="err" id="clsErr" role="alert"></p>
         <button id="newCls">새 학급 만들기</button>
-        <button id="delCls">이 학급 지우기</button>
         <button id="demo">연습용 학급 열기</button>
       </div>
-      <p class="err" id="clsErr" role="alert"></p>
+      <p class="apart"><button id="delCls">이 학급 지우기</button></p>
     </section>
     <section>
       <h2>자료 파일</h2>
@@ -232,14 +266,16 @@ dialog .bar+.bar{margin-top:14px}
   <section id="roster">
     <h2>학생 명렬표</h2>
     <p class="count" id="count" aria-live="polite"></p>
+    <div id="start"><button type="button" class="main" id="xls2">엑셀 명렬표 불러오기</button><p class="note">또는 한 명씩 입력하세요.</p></div>
     <form class="row" id="addForm">
       <label>번호<input id="addNo" type="number" inputmode="numeric"></label>
       <label style="flex:1 1 160px">이름<input id="addName" maxlength="30" autocomplete="off"></label>
-      <button class="main">학생 추가</button>
+      <button id="addSt">학생 추가</button>
       <button type="button" id="xls">엑셀 불러오기</button>
     </form>
     <p class="err" id="stErr" role="alert"></p>
     <div id="list"></div>
+    <div id="goNext"><p>명렬표를 다 넣었으면</p><button data-go="seat">자리 배치</button><button data-go="clean">청소 배치표</button><button data-go="role">1인 1역할</button></div>
   </section>
   <section id="none" class="empty">
     <h2>먼저 학급을 만들어 주세요</h2>
@@ -388,6 +424,7 @@ function render() {
   const c = cur();
   $('clsBox').hidden = $('roster').hidden = !c;
   $('none').hidden = !!c;
+  $('base').classList.toggle('start', !c);
   $('newCls').closest('section').hidden = !c && !db.classes.length;
   $('exp').disabled = !c;
   $('clsErr').textContent = $('stErr').textContent = '';
@@ -402,6 +439,9 @@ function render() {
 function renderCount() {
   const c = cur(), gone = missing(c.students);
   $('count').replaceChildren('인원 ', el('b', { textContent: c.students.length }), '명 · 결번 ' + (gone.length ? gone.map(n => n + '번').join(', ') : '없음'));
+  const none = !c.students.length;
+  $('start').hidden = !none;
+  $('xls').hidden = $('goNext').hidden = none;
   $('addNo').value = Math.max(0, ...c.students.map(s => s.no)) + 1;
 }
 function renderList() {
@@ -888,6 +928,14 @@ function drawAll(c, k) {
   d.queue.push(...p);
 }
 function drawHold(c, k) { const d = c.draw[k]; d.hold.push(d.cur); d.cur = ''; }
+/* 목록에서 고른 학생의 차례로 바꾼다(id가 비면 차례만 비움). 고르던 학생은 바로 다음 차례가 된다 */
+function drawTurn(c, k, id) {
+  const d = c.draw[k];
+  if (d.cur) d.queue.unshift(d.cur);
+  d.queue = d.queue.filter(x => x !== id);
+  d.hold = d.hold.filter(x => x !== id);
+  d.cur = id;
+}
 function drawCancel(c, k, id) {
   const d = c.draw[k];
   setPlace(c, k, id, '');
@@ -937,6 +985,7 @@ function showPage() {
     : !c ? [el('section', { className: 'empty' }, el('h2', { textContent: '먼저 학급을 만들어 주세요' }), btn('기본 자료로 가기', () => go('base'), 'main'))]
       : tab === 'seat' ? seatPage(c) : boardPage(c, tab)));
   if (k) document.querySelector(`#page [data-k="${CSS.escape(k)}"]`)?.focus({ preventScroll: true });
+  placeMenu();
 }
 function select(text, value, opts, onchange, k) {
   const s = keyed(el('select', { onchange: () => onchange(s.value) }, ...opts.map(([v, t]) => el('option', { value: v, textContent: t }))), k);
@@ -975,7 +1024,7 @@ const ORDER = {
 };
 const box = (title, ...inner) => el('section', { className: 'step' }, el('h2', { textContent: title }), ...inner);
 const row = (...inner) => el('div', { className: 'bar' }, ...inner);
-const outBtn = k => keyed(btn('인쇄·저장', () => output(k)), 'out');
+const outBtn = (k, cls) => keyed(btn('인쇄·저장', () => output(k), cls), 'out');
 
 function methodBox(c, k) {
   const now = methodOf(c, k), seat = k === 'seat';
@@ -1019,7 +1068,7 @@ function methodBody(c, k, now) {
     left ? keyed(btn(movable ? `남은 학생 ${left}명 ${word}` : `무작위로 ${word}`, run(x => randomFill(x, k)), 'main'), 'rand') : '',
     movable ? keyed(btn('전체 다시 섞기', async () => {
       if (await openDialog({ title: '전체 다시 섞기', body: seat ? '고정한 자리만 두고 모두 다시 섞을까요?' : '지금 배정을 지우고 모두 다시 섞을까요?', ok: '다시 섞기' })) run(x => randomFill(x, k, true))();
-    }, left ? '' : 'main'), 'again') : '')];
+    }), 'again') : '')];
 }
 async function clearAll(k) {
   const i = el('input', { type: 'checkbox', checked: true });
@@ -1059,7 +1108,17 @@ function tapStudent(c, k, id) {
   }
   render();
 }
-/* 빈자리나 인원이 남은 구역·역할을 눌렀을 때 */
+/* 번호 뽑기 목록의 학생을 눌렀을 때: 배정된 학생은 옮길 학생으로, 아니면 고를 차례로 */
+function tapDrawn(k, id) {
+  const c = cur(), now = curPick(c, k);
+  if (id === now) return;
+  fixing = false;
+  if (!placeOf(c, k, id)) { sel = ''; act(x => drawTurn(x, k, id)); return; }
+  if (sel === id) { sel = ''; render(); return; }
+  sel = id;
+  act(x => { if (x.draw[k].cur) drawTurn(x, k, ''); });
+}
+/* 빈자리나 인원이 남은 구역·역할을 눌렀을 때. */
 async function tapPlace(k, place, name) {
   const c = cur(), id = curPick(c, k);
   const open = x => k === 'seat' ? freeSeats(x).includes(place) : x[k].items.some(i => i.id === place && inItem(x, k, i.id).length < i.n);
@@ -1072,38 +1131,47 @@ async function tapPlace(k, place, name) {
     return;
   }
   if (!sel || !open(c) || lockMsg(c, k, sel)) return;
-  const who = sel, first = !placeOf(c, k, who);
+  const one = sel, first = !placeOf(c, k, one);
   /* 처음 앉힌 학생은 바로 고정할 수 있게 고른 채로 둔다 */
   if (fixing || !(k === 'seat' && first)) sel = '';
-  act(x => { setPlace(x, k, who, place); if (fixing) x.seat.fixed.push(who); });
+  act(x => { setPlace(x, k, one, place); if (fixing) x.seat.fixed.push(one); });
 }
 function hintBar(c, k) {
-  const now = curPick(c, k), box = el('div', { className: 'hint' });
-  const s = stu(c, now || sel);
-  if (now) box.append(el('b', { textContent: full(s) }), `학생이 고를 차례입니다. ${k === 'seat' ? '빈자리를' : '[이 ' + KIND[k].pick + ' 선택]을'} 누르거나 번호를 끌어다 놓으세요.`);
-  else if (fixing) box.append(...(sel ? [el('b', { textContent: full(s) }), '학생을 앉힐 자리를 누르세요.']
-    : [unplaced(c, k).length ? '앉아 있는 학생을 누르면 바로 고정됩니다. 아직 자리가 없는 학생은 아래에서 자리로 끌어다 놓으세요.' : '고정할 학생을 누르세요. 다시 누르면 풀립니다.']));
-  else if (sel) {
-    const at = placeOf(c, k, sel);
-    box.append(el('b', { textContent: full(s) }), k === 'seat' ? '옮길 자리나 바꿀 학생을 누르세요.' : `옮길 ${KIND[k].pick}이나 바꿀 학생을 누르세요.`);
-    if (k === 'seat' && at) box.append(keyed(isFixed(c, sel)
-      ? btn('고정 풀기', () => act(x => { x.seat.fixed = x.seat.fixed.filter(i => i !== sel); }))
-      : btn('자리 고정', () => act(x => { x.seat.fixed.push(sel); })), 'fix'));
-    if (at) box.append(btn('배정 취소', () => { if (lockMsg(c, k, sel)) return; const id = sel; sel = ''; act(x => setPlace(x, k, id, '')); }));
-    box.append(btn('선택 해제', () => { sel = ''; render(); }));
-  } else if (k !== 'seat') box.append((k === 'role' ? '학생을 역할로' : '학생을 구역으로') + ' 끌어다 놓으세요. 명단으로 끌어 오면 배정이 취소됩니다.');
-  else if (c.students.some(x => placeOf(c, k, x.id))) box.append('학생을 끌어서 옮기거나 바꿀 수 있습니다. 학생을 누르면 옮기기, 바꾸기, 고정을 할 수 있습니다.');
-  else if (c.students.length) box.append('아래 명단의 학생을 자리로 끌어다 놓으세요.');
-  else return '';
-  return box;
+  const now = curPick(c, k), s = stu(c, now || sel), K = KIND[k], seat = k === 'seat';
+  if (!c.students.length) return '';
+  const say = now ? `학생 차례입니다. ${seat ? '빈자리를' : `색칠한 ${josa(K.pick, '을', '를')}`} 누르거나 번호를 끌어다 놓으세요.`
+    : fixing ? (s ? '학생을 앉힐 자리를 누르세요.' : unplaced(c, k).length ? '앉은 학생을 누르면 고정됩니다. 자리가 없는 학생은 아래 명단에서 끌어다 놓으세요.' : '고정할 학생을 누르세요. 다시 누르면 풀립니다.')
+    : s ? (seat ? '옮길 자리나 바꿀 학생을 누르세요.' : `옮길 ${josa(K.pick, '이나', '나')} 바꿀 학생을 누르세요.`)
+    : !seat ? `학생을 ${K.pick === '역할' ? '역할로' : '구역으로'} 끌어다 놓으세요. 명단으로 끌어 오면 배정이 취소됩니다.`
+    : c.students.some(x => placeOf(c, k, x.id)) ? '학생을 끌거나 눌러서 옮길 수 있습니다.' : '아래 명단의 학생을 자리로 끌어다 놓으세요.';
+  return el('div', { className: 'hint' }, el('span', { className: 'say' }, s ? el('b', { textContent: full(s) }) : '', say),
+    seat ? keyed(btn(fixing ? '고정 마치기' : '자리 고정하기', () => { fixing = !fixing; sel = ''; render(); }, fixing ? 'on' : ''), 'fixing') : '');
 }
+/* 배정된 학생을 누르면 바로 아래에 할 일을 띄운다. 화면 밖으로 나가면 위에 띄운다 */
+function placeMenu() {
+  document.querySelector('.menu')?.remove();
+  const c = cur(), k = tab, at = sel && c && BOARDS.includes(k) && !fixing && !curPick(c, k) && placeOf(c, k, sel);
+  const b = at && document.querySelector(`#page [data-k="${CSS.escape(k === 'seat' ? 'p' + at : 'c' + sel)}"]`), res = b && b.closest('.res');
+  if (!res) return;
+  const menu = el('div', { className: 'menu' },
+    k !== 'seat' ? '' : keyed(isFixed(c, sel)
+      ? btn('고정 풀기', () => act(x => { x.seat.fixed = x.seat.fixed.filter(i => i !== sel); }))
+      : btn('자리 고정', () => act(x => { x.seat.fixed.push(sel); })), 'fix'),
+    btn('배정 취소', () => { if (lockMsg(cur(), k, sel)) return; const id = sel; sel = ''; act(x => setPlace(x, k, id, '')); }),
+    btn('선택 해제', () => { sel = ''; render(); }));
+  res.append(menu);
+  const r = b.getBoundingClientRect(), o = res.getBoundingClientRect(), w = menu.offsetWidth, h = menu.offsetHeight;
+  menu.style.left = Math.max(4, Math.min(r.left + r.width / 2 - w / 2 - o.left, o.width - w - 8)) + 'px';
+  menu.style.top = (r.bottom + h + 4 > innerHeight && r.top - h - 4 > 0 ? r.top - h - 4 : r.bottom + 3) - o.top + 'px';
+}
+addEventListener('resize', placeMenu);
 function leftBox(c, k) {
   const left = unplaced(c, k);
   if (!left.length) return '';
   const now = curPick(c, k), box = el('div', { className: 'left' }, el('p', { textContent: `아직 배정되지 않은 학생 ${left.length}명` }),
     el('div', { className: 'chips' }, ...left.map(s => {
       const b = keyed(btn(label(s), () => tapStudent(c, k, s.id), sel === s.id ? 'sel' : ''), 'c' + s.id);
-      if (!now || now === s.id) b.dataset.drag = s.id;
+      if (!now || now === s.id || c.draw[k].order.includes(s.id)) b.dataset.drag = s.id;
       return b;
     })));
   box.dataset.drop = '';
@@ -1180,7 +1248,8 @@ const resHead = (title, right) => el('div', { className: 'head' }, el('h2', { te
 function work(c, k, tools, ...inner) {
   const pick = methodOf(c, k) === 'pick';
   return el('div', { className: 'work' + (pick ? ' with' : '') },
-    el('section', { className: 'res' }, resHead(resTitle(c, k), outBtn(k)), tools, ...inner), pick ? drawPanel(c, k) : '');
+    el('section', { className: 'res' }, resHead(resTitle(c, k), ''), tools, ...inner,
+      c.students.length ? el('div', { className: 'bar acts' }, outBtn(k, unplaced(c, k).length ? '' : 'main'), ...keepBtns(c, k)) : ''), pick ? drawPanel(c, k) : '');
 }
 const clearBtn = (c, k) => c.students.some(s => placeOf(c, k, s.id) && !(k === 'seat' && isFixed(c, s.id))) ? keyed(btn('모두 비우기', () => clearAll(k), 'end'), 'clear') : '';
 
@@ -1224,10 +1293,12 @@ function dropTo(id, place, chip) {
   const c = cur(), k = tab, a = placeOf(c, k, id), now = curPick(c, k);
   if (place === a) return;
   /* 뽑힌 학생은 눌러서 고를 때와 같이 확인을 거친다 */
-  if (id === now) {
-    const i = k === 'seat' ? null : c[k].items.find(x => x.id === place);
-    if (i ? inItem(c, k, place).length < i.n : freeSeats(c).includes(place)) tapPlace(k, place, i?.name);
-    else toast(i ? '인원이 찼습니다.' : '이미 선택된 자리입니다.');
+  if (now && !a) {
+    const i = k === 'seat' ? null : c[k].items.find(x => x.id === place), open = i ? inItem(c, k, place).length < i.n : freeSeats(c).includes(place);
+    if (!open) toast(i ? '인원이 찼습니다.' : '이미 선택된 자리입니다.');
+    else if (id === now) tapPlace(k, place, i?.name);
+    /* 보류했거나 차례를 기다리는 학생은 고르는 차례를 그대로 두고 바로 배치한다 */
+    else act(x => setPlace(x, k, id, place));
     return;
   }
   if (k === 'seat') {
@@ -1307,7 +1378,9 @@ function drawPanel(c, k) {
     if (await openDialog({ title: '뽑기 기록 초기화', body: `${KIND[k].tab}의 뽑기 기록을 지울까요?\n이미 정한 ${josa(KIND[k].pick, '은', '는')} 그대로 둡니다.`, ok: '초기화' })) act(x => { x.draw[k] = { only: x.draw[k].only }; });
   }, '', { disabled: !d.order.length }), 'reset'));
   box.append(el('ol', { className: 'rec' }, ...d.order.map((id, i) => {
-    const s = stu(c, id), li = el('li', {}, el('span', {}, `${i + 1}. ${label(s)} `, el('em', { textContent: state(id) })));
+    const s = stu(c, id), who = keyed(btn('', () => tapDrawn(k, id), 'who' + (id === d.cur || id === sel ? ' on' : '')), 'r' + id), li = el('li', {}, who);
+    who.append(`${i + 1}. ${label(s)} `, el('em', { textContent: state(id) }));
+    if (!(k === 'seat' && isFixed(c, id))) who.dataset.drag = id;
     if (placeOf(c, k, id)) li.append(btn('취소', async () => {
       if (lockMsg(c, k, id)) return;
       if (await openDialog({ title: '선택 취소', body: `${full(s)} 학생의 ${KIND[k].pick} 선택을 취소할까요?`, ok: '선택 취소', cancel: '닫기' })) act(x => drawCancel(x, k, id));
@@ -1347,10 +1420,9 @@ function seatPage(c) {
     box('1. 교실 모양', row(
       choice('앉기', pair ? 'p' : 's', [['s', '혼자 앉기'], ['p', '짝 앉기']], v => setSeats(v === 'p', cols), 'pair'),
       select('줄 수', cols, Array.from({ length: 10 }, (_, i) => i + 1).filter(n => !pair || n % 2 === 0).map(n => [n, n + '줄']), v => setSeats(pair, Number(v)), 'cols'),
-      choice('출입문 (학생이 교탁을 볼 때)', c.seat.door, [['left', '왼쪽'], ['right', '오른쪽']], v => act(x => { x.seat.door = v; }), 'door'),
-      c.students.length ? keyed(btn(fixing ? '고정 마치기' : '자리 고정하기', () => { fixing = !fixing; sel = ''; render(); }, fixing ? 'on' : ''), 'fixing') : '')),
+      choice('출입문 (학생이 교탁을 볼 때)', c.seat.door, [['left', '왼쪽'], ['right', '오른쪽']], v => act(x => { x.seat.door = v; }), 'door'))),
     methodBox(c, 'seat'));
-  const tools = row(choice('보는 방향', db.opts.view, [['desk', '교탁 기준'], ['student', '학생 기준']], v => { db.opts.view = v; save(); render(); }, 'view'), ...showOpts(), ...keepBtns(c, 'seat'), clearBtn(c, 'seat'));
+  const tools = row(choice('보는 방향', db.opts.view, [['desk', '교탁 기준'], ['student', '학생 기준']], v => { db.opts.view = v; save(); render(); }, 'view'), ...showOpts(), clearBtn(c, 'seat'));
   const v = seatView(c), who = Object.fromEntries(Object.entries(c.seat.at).map(([id, p]) => [p, id])), now = curPick(c, 'seat'), free = id => fixing && isFixed(c, id);
   const grid = el('div', { className: 'grid' });
   /* 줄 사이를 띄우고, 짝 앉기에서는 짝끼리만 붙인다 */
@@ -1397,16 +1469,15 @@ function seatPage(c) {
 function boardPage(c, k) {
   const K = KIND[k];
   if (!step[k]) step[k] = blocked(c, k) ? 'set' : 'do';
-  const st = step[k], to = v => () => { step[k] = v; sel = ''; render(); };
+  const to = v => () => { step[k] = v; sel = ''; render(); scrollTo(0, 0); };
+  if (step[k] === 'set') return [setBox(c, k, to('do'))];
   const sum = el('p', { className: 'note', textContent: `${K.pick} ${c[k].items.length}개 · 설정 인원 ${gap(c, k) + c.students.length}명 · 학생 ${c.students.length}명` });
   const top = el('div', { className: 'steps' },
-    box(`1. ${K.pick} 설정`, row(st === 'set' ? keyed(btn('설정 마치기', to('do'), blocked(c, k) ? '' : 'main'), 's2') : keyed(btn(`${K.pick} 고치기`, to('set')), 's1'), st === 'set' ? keptBtn(c, k) : ''), st === 'set' ? '' : sum),
-    st === 'set' ? box('2. 배정 방법', el('p', { className: 'note', textContent: `${K.pick} 설정을 마치면 배정할 수 있습니다.` })) : methodBox(c, k));
-  if (st === 'set') return [top, setBox(c, k)];
+    box(`1. ${K.pick} 설정`, row(keyed(btn(`${K.pick} 고치기`, to('set')), 's1')), sum), methodBox(c, k));
   const now = curPick(c, k);
   const chip = (s, more) => {
     const b = keyed(btn(label(s), () => tapStudent(c, k, s.id), sel === s.id ? 'sel' : '', more), 'c' + s.id);
-    if (!now || now === s.id || c[k].to[s.id]) b.dataset.drag = s.id;
+    if (!now || now === s.id || c[k].to[s.id] || c.draw[k].order.includes(s.id)) b.dataset.drag = s.id;
     return b;
   };
   const cards = c[k].items.map(i => {
@@ -1414,19 +1485,22 @@ function boardPage(c, k) {
     const card = el('div', { className: 'card' }, el('h3', {}, i.name, el('span', { textContent: `${who.length} / ${i.n}명${isFull ? ' 마감' : ''}` })), i.desc ? el('p', { textContent: i.desc }) : '',
       el('div', { className: 'chips' }, ...who.map(s => chip(s, { ariaLabel: full(s) }))));
     card.dataset.drop = i.id;
-    if (now || (sel && c[k].to[sel] !== i.id)) card.append(keyed(btn(isFull ? '인원이 찼습니다' : now ? `이 ${K.pick} 선택` : '여기로 옮기기',
-      () => tapPlace(k, i.id, i.name), isFull ? '' : 'main', { disabled: isFull }), 'i' + i.id));
+    /* 칸 전체를 눌러 고른다. 단추를 따로 넣지 않아 번호를 뽑아도 칸이 밀리지 않는다 */
+    if (now || (sel && c[k].to[sel] !== i.id)) {
+      if (!isFull) card.classList.add('can');
+      card.append(keyed(btn('', () => tapPlace(k, i.id, i.name), 'cover', { disabled: isFull, ariaLabel: i.name + (isFull ? ': 마감' : now ? ': 선택' : ': 여기로 옮기기') }), 'i' + i.id));
+    }
     return card;
   });
   const left = unplaced(c, k), list = el('div', { className: 'names' }, el('h3', { textContent: '학생 명단' }),
     el('p', { textContent: left.length ? `아직 배정되지 않은 학생 ${left.length}명` : '모두 배정했습니다.' }), el('div', {}, ...left.map(s => chip(s))));
   list.dataset.drop = '';
-  return [top, work(c, k, row(...showOpts(), ...keepBtns(c, k), clearBtn(c, k)), hintBar(c, k), el('div', { className: 'lanes two' }, el('div', { className: 'rows' }, ...cards), list))];
+  return [top, work(c, k, row(...showOpts(), clearBtn(c, k)), hintBar(c, k), el('div', { className: 'lanes two' }, el('div', { className: 'rows' }, ...cards), list))];
 }
-function setBox(c, k) {
+/* 표를 채우듯 위에서 아래로: 넣은 항목 → 새로 넣을 줄 → 인원 확인과 [설정 마치고 배정하기] */
+function setBox(c, k, finish) {
   const K = KIND[k], err = el('p', { className: 'err' });
   err.setAttribute('role', 'alert');
-  const field = (text, i) => el('label', {}, text, i);
   const inputs = i => [el('input', { value: i.name, maxLength: 20, autocomplete: 'off' }), el('input', { value: i.desc, maxLength: 60, autocomplete: 'off' }), el('input', { type: 'number', inputMode: 'numeric', value: i.n })];
   const nMsg = n => okNo(n) ? '' : '인원은 1부터 99까지의 숫자로 입력해 주세요.';
   const rows = c[k].items.map(i0 => {
@@ -1456,18 +1530,22 @@ function setBox(c, k) {
     }, '', { ariaLabel: `${i.name} 삭제` }));
   });
   /* 줄을 다시 그리지 않고 합계만 고쳐, 입력하던 칸을 그대로 둔다 */
-  const sum = el('p', { ariaLive: 'polite' });
+  const sum = el('p', { ariaLive: 'polite' }), add = el('button', { textContent: '추가' }), fin = keyed(btn('', finish), 's2');
   const showSum = () => {
-    const m = c[k].items.length ? blocked(c, k) : '';
-    sum.className = 'sum' + (m ? ' bad' : '');
-    sum.textContent = `설정 인원 ${gap(c, k) + c.students.length}명 · 학생 ${c.students.length}명` + (m ? ` - ${m}` : '');
+    const m = blocked(c, k), d = gap(c, k), some = c[k].items.length;
+    sum.className = 'sum' + (m && some ? ' bad' : '');
+    sum.textContent = `설정 인원 ${d + c.students.length}명 · 학생 ${c.students.length}명` + (!some ? '' : !c.students.length ? ` - ${m}` : d ? ` - ${Math.abs(d)}명 ${d < 0 ? '더 필요합니다' : '많습니다'}` : ' - 인원이 맞습니다');
+    /* 인원이 맞기 전에는 [추가], 맞으면 마치기가 진한 단추 */
+    add.className = m ? 'main' : '';
+    fin.className = m ? '' : 'main';
+    fin.textContent = m ? '배정 화면 보기' : '설정 마치고 배정하기';
   };
   showSum();
   const [name, desc, n] = inputs({ name: '', desc: '', n: 1 });
   keyed(name, 'newName');
-  const dl = field(K.desc, desc);
-  dl.className = 'd';
-  const form = el('form', { className: 'item' }, field(K.pick, name), dl, field('인원', n), el('button', { className: 'main', textContent: '추가' }));
+  desc.className = 'd';
+  [[name, K.pick, k === 'role' ? '예: 칠판' : '예: 복도'], [desc, K.desc, k === 'role' ? '예: 쉬는 시간마다 지우기' : '예: 바닥 쓸기'], [n, '인원', '']].forEach(([e, t, p]) => { e.ariaLabel = '새 ' + t; e.placeholder = p; });
+  const form = el('form', { className: 'item' }, name, desc, n, add);
   form.onsubmit = e => {
     e.preventDefault();
     const v = { id: newId(), name: cleanText(name.value), desc: cleanText(desc.value), n: Number(n.value) };
@@ -1475,8 +1553,12 @@ function setBox(c, k) {
     if (err.textContent) return;
     act(x => { x[k].items.push(v); });
     document.querySelector('[data-k="newName"]').focus();
+    /* 방금 넣은 줄이 아래에 붙은 입력 줄 바로 위에 보이게 한다 */
+    [...document.querySelectorAll('.set>.item')].pop().scrollIntoView({ block: 'nearest' });
   };
-  return el('section', {}, el('h2', { textContent: `${K.pick} 설정` }), form, err, sum, ...rows);
+  return el('section', { className: 'set' }, resHead(`1. ${K.pick} 설정`, keptBtn(c, k)),
+    el('div', { className: 'item tops' }, ...[K.pick, K.desc, '인원', ''].map(t => el('span', { textContent: t }))),
+    ...rows, el('div', { className: 'foot' }, form, err, el('div', { className: 'fin' }, sum, fin)));
 }
 
 /* ───────── 번호 뽑기(단독) ───────── */
@@ -1501,7 +1583,7 @@ function soloPage(c) {
     bar.append(el('label', {}, '인원수', n), el('label', {}, '결번', g), el('span', { className: 'chk', textContent: `1번 - ${all[all.length - 1]}번, ${all.length}명` }));
   }
   if (all.length) bar.append(onlyField(d.only, all.map(no), v => done(() => { soloData(c).d.only = v; })));
-  const run = row(), tools = row(...(free ? [] : showOpts()));
+  const run = el('div', { className: 'bar run' }), tools = row(...(free ? [] : showOpts()));
   if (left.length) run.append(
     keyed(btn('한 명 뽑기', () => draw(false), 'main'), 'one'),
     keyed(btn(d.only ? '후보 순서 한 번에 뽑기' : d.order.length ? '남은 순서 한 번에 뽑기' : '전체 순서 한 번에 뽑기', () => draw(true)), 'all'));
@@ -1509,18 +1591,18 @@ function soloPage(c) {
     keyed(btn(`나머지 ${rest.length}명 이어서 뽑기`, () => { soloData(c).d.only = ''; draw(false); }, 'main'), 'more'));
   else if (all.length) run.append(el('p', { className: 'note', textContent: '모두 뽑았습니다. 새로 뽑으려면 [뽑기 기록 초기화]를 누르세요.' }));
   if (d.order.length) tools.append(
-    keyed(btn('뽑기 기록 초기화', async () => { if (await openDialog({ title: '뽑기 기록 초기화', body: '단독 뽑기 기록을 지울까요?', ok: '초기화' })) done(() => { const s = soloData(cur()); s.d.order = []; s.d.cur = s.free ? 0 : ''; }); }), 'reset'));
+    keyed(btn('뽑기 기록 초기화', async () => { if (await openDialog({ title: '뽑기 기록 초기화', body: '단독 뽑기 기록을 지울까요?', ok: '초기화' })) done(() => { const s = soloData(cur()); s.d.order = []; s.d.cur = s.free ? 0 : ''; }); }, 'end'), 'reset'));
   const show = d.cur ? (free ? [el('div', { className: 'big', textContent: d.cur })] : bigLabel(stu(c, d.cur))) : [];
-  return [el('div', { className: 'steps' }, box('대상 고르기', bar), box('뽑기', run)), el('section', { className: 'res solo' }, resHead(title, d.order.length ? outBtn('solo') : ''), tools,
+  return [box('1. 대상 고르기', bar), el('section', { className: 'res solo' }, resHead(title, ''), tools, run,
     all.length ? '' : el('p', { textContent: '기본 자료에서 학생 명렬표를 먼저 입력해 주세요.' }),
-    show.length ? el('div', { className: 'show', ariaLive: 'polite' }, ...show) : '',
+    all.length && (show.length || !d.order.length) ? el('div', { className: 'show', ariaLive: 'polite' }, ...show) : '',
     all.length ? el('p', { className: 'count', textContent: `뽑은 학생 ${d.order.length}명 · 남은 학생 ${rest.length}명` + (d.only ? ` · 남은 후보 ${left.length}명` : '') }) : '',
     el('div', { className: 'order' }, ...d.order.map((x, i) => {
       /* 이름이 길면 글자를 줄여 한 줄에 둔다 */
       const t = text(x), e = el('div', {}, el('small', { textContent: i + 1 + '번째' }), t);
       if (t.length > 8) e.style.fontSize = Math.max(14, 176 / t.length) + 'px';
       return e;
-    })))];
+    })), d.order.length ? el('div', { className: 'bar acts' }, outBtn('solo')) : '')];
 }
 
 /* ───────── 인쇄·저장: A4 종이에 결과만 그린다 ───────── */
@@ -1739,7 +1821,8 @@ $('delCls').onclick = deleteCls;
 $('demo').onclick = $('demo2').onclick = openDemo;
 $('exp').onclick = exportData;
 $('imp').onclick = () => $('fData').click();
-$('xls').onclick = () => $('fXls').click();
+for (const b of document.querySelectorAll('#goNext button')) b.onclick = () => go(b.dataset.go);
+$('xls').onclick = $('xls2').onclick = () => $('fXls').click();
 for (const [id, run] of [['fXls', importXlsx], ['fData', importData]]) $(id).onchange = async e => {
   const f = e.target.files[0];
   if (f) await run(f);
