@@ -189,7 +189,7 @@ main.start{grid-template-columns:minmax(0,1fr)}
 .start .side{order:1;width:min(560px,100%);margin:0 auto}
 .acts{justify-content:center;margin-top:18px;border-top:1.5px solid var(--line);padding-top:16px}
 /* 긴 이름이 뽑혀 두 줄이 되어도 단추 높이 안에 들어가 자리표가 밀리지 않게 한다 */
-.say{flex:1 1 240px;min-width:0;line-height:1.25}
+.say{flex:1 1 240px;min-width:0;margin:-3px 0;line-height:1.25}
 .say b{margin-right:8px}
 .res{position:relative}
 .menu{position:absolute;z-index:5;display:flex;gap:4px;background:#fff;border:2px solid var(--main);border-radius:8px;padding:4px;box-shadow:0 4px 14px rgba(20,30,40,.3)}
@@ -285,7 +285,7 @@ main.start{grid-template-columns:minmax(0,1fr)}
       <h2>학급</h2>
       <div class="fields">
         <div id="clsBox" class="fields">
-          <label>보관한 학급 고르기<select id="pick"></select></label>
+          <label>보관한 학급 선택<select id="pick"></select></label>
           <label>학년도<input id="year" type="number" inputmode="numeric"></label>
           <label>학급<input id="cls" maxlength="12" autocomplete="off"></label>
         </div>
@@ -846,7 +846,7 @@ async function importXlsx(file) {
     const dup = [...new Set(found.list.filter((s, i, a) => i && a[i - 1].no === s.no).map(s => s.no))];
     const m = mergeStudents(c.students, found.list);
     const added = m.list.filter(s => !c.students.some(o => o.id === s.id)).length;
-    err.textContent = !found.list.length ? '학생을 찾지 못했습니다. 번호와 이름이 있는 열을 골라 주세요.'
+    err.textContent = !found.list.length ? '학생을 찾지 못했습니다. 번호와 이름이 있는 열을 선택해 주세요.'
       : dup.length ? `번호가 겹칩니다: ${dup.map(n => n + '번').join(', ')}. 한 학급의 명단만 있는지 확인해 주세요.` : '';
     const gone = missing(found.list);
     info.textContent = `${found.list.length}명 · 결번 ${gone.length ? gone.map(n => n + '번').join(', ') : '없음'}`
@@ -952,7 +952,7 @@ const DRIVE = {
   ok: ['드라이브 저장됨', '구글 드라이브에 저장되어 있습니다.'],
   save: ['저장하는 중', '구글 드라이브에 저장하고 있습니다.'],
   off: ['드라이브 끊김', '구글 드라이브에 연결하지 못했습니다. 고친 내용은 이 기기에 저장되어 있고, 연결되면 저절로 맞춥니다.'],
-  differ: ['드라이브와 다름', '이 기기와 구글 드라이브의 내용이 다릅니다. [지금 맞추기]를 눌러 쓸 자료를 고르세요.']
+  differ: ['드라이브와 다름', '이 기기와 구글 드라이브의 내용이 다릅니다. [지금 맞추기]를 눌러 쓸 자료를 선택하세요.']
 };
 function showDrive(state = driveState) {
   driveState = state;
@@ -1042,11 +1042,11 @@ async function pickSide(r) {
   const err = el('p', { className: 'err' }), when = (t, word) => t ? ` · ${new Date(t).toLocaleString('ko-KR', { month: 'long', day: 'numeric', hour: 'numeric', minute: '2-digit' })} ${word}` : '';
   err.setAttribute('role', 'alert');
   const ok = await openDialog({
-    title: '쓸 자료 고르기', ok: '이 자료로 맞추기', cancel: '나중에',
+    title: '쓸 자료 선택', ok: '이 자료로 맞추기', cancel: '나중에',
     body: ['이 기기와 구글 드라이브의 내용이 다릅니다. 어느 쪽을 쓸까요?', `구글 드라이브: ${list(there)}${when(r.time, '저장')}\n이 기기: ${list(db.classes)}${when(getEdit().at, '고침')}`,
       choice('쓸 자료', '', [['drive', '구글 드라이브'], ['here', '이 기기']], v => { use = v; err.textContent = ''; }, 'side'), err,
-      el('p', { className: 'note', textContent: '고르지 않은 쪽의 내용은 사라집니다. 이 기기의 내용을 남기려면 먼저 파일로 내보내세요.' }), btn('이 기기의 자료 파일로 내보내기', exportData)],
-    onOk() { if (!use) err.textContent = '쓸 자료를 골라 주세요.'; return !!use; }
+      el('p', { className: 'note', textContent: '선택하지 않은 쪽의 내용은 사라집니다. 이 기기의 내용을 남기려면 먼저 파일로 내보내세요.' }), btn('이 기기의 자료 파일로 내보내기', exportData)],
+    onOk() { if (!use) err.textContent = '쓸 자료를 선택해 주세요.'; return !!use; }
   });
   return ok ? use : '';
 }
@@ -1063,9 +1063,9 @@ async function connect() {
     setLink({ url, rev: 0, hash: db.classes.length ? '' : sign(pack()), sent: [] });
     typing = false;
     await sync();
-    if (driveLater) { driveLater = false; setLink(null); say('쓸 자료를 고르지 않아 연결하지 않았습니다.'); }
+    if (driveLater) { driveLater = false; setLink(null); say('쓸 자료를 선택하지 않아 연결하지 않았습니다.'); }
     else { $('drvUrl').value = ''; if (driveState === 'ok') toast('구글 드라이브와 연결했습니다.'); }
-  } catch (e) { say("연결하지 못했습니다. 인터넷 연결과 주소를 확인하고, 배포할 때 액세스 권한을 '모든 사용자'로 골랐는지 보세요."); }
+  } catch (e) { say("연결하지 못했습니다. 인터넷 연결과 주소를 확인하고, 배포할 때 액세스 권한을 '모든 사용자'로 선택했는지 보세요."); }
   $('drvGo').disabled = false;
   $('drvGo').textContent = '연결';
   showDrive();
@@ -1104,16 +1104,16 @@ function driveHow() {
           ln(s('', '데이터'), s('', '도구'), s('hit', '확장 프로그램'), s('', '도움말')), s('pop mid', s('', '부가기능'), s('', '매크로'), s('hit', 'Apps Script'))),
         step(['적혀 있는 내용을 모두 지우고, 아래 단추로 복사한 내용을 붙여 넣은 뒤 저장(Ctrl+S)합니다.', el('div', {}, copy), done], '내용 붙여 넣기',
           ln(s('bx', 'Code.gs'), s('bx hit', '저장')), s('code', '1  function myFunction() {\n2\n3  }'), s('tip', '이 내용을 모두 지우고 붙여 넣기')),
-        step('오른쪽 위의 [배포] - [새 배포]를 누르고, 유형 선택(톱니바퀴)에서 [웹 앱]을 고릅니다.', '새 배포',
+        step('오른쪽 위의 [배포] - [새 배포]를 누르고, 유형 선택(톱니바퀴)에서 [웹 앱]을 선택합니다.', '새 배포',
           ln(s('end blue hit', '배포 ▾')), s('pop end', s('hit', '새 배포'), s('', '배포 관리')), ln(s('', '유형 선택'), s('bx hit', '⚙'), s('pop', s('hit', '웹 앱'), s('', '라이브러리')))),
-        step("'다음 사용자 인증 정보로 실행'은 '나', '액세스 권한이 있는 사용자'는 '모든 사용자'로 고르고 [배포]를 누릅니다. 'Google 계정이 있는 모든 사용자'가 아닙니다.", '배포 설정',
+        step("'다음 사용자 인증 정보로 실행'은 '나', '액세스 권한이 있는 사용자'는 '모든 사용자'로 선택하고 [배포]를 누릅니다. 'Google 계정이 있는 모든 사용자'가 아닙니다.", '배포 설정',
           s('tip', '다음 사용자 인증 정보로 실행'), s('bx full', '나 ▾'), s('tip', '액세스 권한이 있는 사용자'), s('bx full hit', '모든 사용자 ▾'), ln(s('end', '취소'), s('blue hit', '배포'))),
-        step('[액세스 승인]이 나오면 누르고, 내 계정을 골라 [허용](영어 화면은 [Allow])을 누릅니다. 확인하지 않은 앱이라고 나오면 [고급]을 누르고, 그 아래에 나오는 이동 글자를 눌러 계속합니다. 방금 직접 붙여 넣은 내용이라 나오는 안내입니다.', '확인하지 않은 앱 안내',
+        step('[액세스 승인]이 나오면 누르고, 내 계정을 선택한 뒤 [허용](영어 화면은 [Allow])을 누릅니다. 확인하지 않은 앱이라고 나오면 [고급]을 누르고, 그 아래에 나오는 이동 글자를 눌러 계속합니다. 방금 직접 붙여 넣은 내용이라 나오는 안내입니다.', '확인하지 않은 앱 안내',
           s('head6', 'Google에서 확인하지 않은 앱'), ln(s('hit', '고급'), s('end blue', '안전한 환경으로 돌아가기')), s('hit', '제목 없는 프로젝트(으)로 이동(안전하지 않음)')),
         step("'웹 앱' 아래의 주소(/exec로 끝남)를 복사해 [연결 주소] 칸에 붙여 넣고 [연결]을 누릅니다.", '연결 주소 복사',
           s('head6', '웹 앱'), s('bx full', 'https://script.google.com/.../exec'), s('hit', '복사'))),
       el('div', { className: 'fix' }, el('h2', { textContent: '잘 안 될 때' }),
-        help("'모든 사용자'를 고를 수 없을 때", '학교 계정이면 학교에서 막아 두었을 수 있습니다. 학교의 구글 계정 담당자에게 물어보세요.'),
+        help("'모든 사용자'를 선택할 수 없을 때", '학교 계정이면 학교에서 막아 두었을 수 있습니다. 학교의 구글 계정 담당자에게 물어보세요.'),
         help("'연결하지 못했습니다'라고 나올 때", "주소가 /exec로 끝나는지 봅니다. 맞으면 Apps Script의 [배포] - [배포 관리]에서 연필 단추를 누르고, 액세스 권한을 '모든 사용자'로 바꿔 다시 배포합니다."),
         help('Apps Script 화면이 열리지 않을 때', '구글 계정을 여러 개 로그인해 두면 생길 수 있습니다. 시크릿 창에서 시트를 만든 계정만 로그인해 다시 해 보세요.'),
         help('주소를 다시 보고 싶을 때', '시트에서 [확장 프로그램] - [Apps Script]를 열고 [배포] - [배포 관리]를 누릅니다.'))]
@@ -1443,8 +1443,8 @@ function methodBody(c, k, now) {
   if (stop) return [note(stop)];
   const left = unplaced(c, k).length, movable = c.students.some(s => placeOf(c, k, s.id) && !(seat && isFixed(c, s.id)));
   if (now === 'pick' && left) return [row(onlyField(c.draw[k].only, c.students.map(s => s.no), v => act(x => { x.draw[k].only = v; }), c.draw[k].queue.length),
-    note(c.draw[k].queue.length ? '뽑아 둔 순서가 끝나면 후보 번호를 바꿀 수 있습니다.' : `번호를 뽑으면 그 학생이 ${josa(KIND[k].pick, '을', '를')} 고릅니다.`))];
-  if (now === 'pick') return [note(`모두 ${word}되어 있습니다. 학생이 새로 고르게 하려면 [모두 비우기]를 먼저 누르세요.`)];
+    note(c.draw[k].queue.length ? '뽑아 둔 순서가 끝나면 후보 번호를 바꿀 수 있습니다.' : `번호를 뽑으면 그 학생이 ${josa(KIND[k].pick, '을', '를')} 선택합니다.`))];
+  if (now === 'pick') return [note(`모두 ${word}되어 있습니다. 학생이 새로 선택하게 하려면 [모두 비우기]를 먼저 누르세요.`)];
   if (!left && !movable) return [note('모든 학생의 자리가 고정되어 있습니다.')];
   const run = fn => () => { sel = ''; fixing = banning = false; if (movable) actBack(k, `${josa(word, '을', '를')} 바꿨습니다.`, fn); else act(fn); };
   if (now === 'order') return [row(
@@ -1481,7 +1481,7 @@ function lockMsg(c, k, ...who) {
 function tapStudent(c, k, id) {
   /* 자리를 빠르게 두 번 눌러 방금 앉은 학생이 옮길 학생으로 골라지지 않게 한다 */
   if (banning || Date.now() - lastPick < tapGap) return;
-  if (curPick(c, k)) { toast(`뽑힌 학생이 ${josa(KIND[k].pick, '을', '를')} 고르거나 보류한 뒤에 옮길 수 있습니다.`); return; }
+  if (curPick(c, k)) { toast(`뽑힌 학생이 ${josa(KIND[k].pick, '을', '를')} 선택하거나 보류한 뒤에 옮길 수 있습니다.`); return; }
   const a = sel && placeOf(c, k, sel), b = placeOf(c, k, id);
   if (fixing && b) {
     sel = '';
@@ -1536,12 +1536,12 @@ function tapPlace(k, place) {
 function hintBar(c, k) {
   const now = curPick(c, k), s = stu(c, now || sel), K = KIND[k], seat = k === 'seat';
   if (!c.students.length) return '';
-  const say = now ? `학생 차례입니다. ${seat ? '빈자리를 고르세요.' : `색칠한 ${josa(K.pick, '을', '를')} 누르거나 번호를 끌어다 놓으세요.`}`
-    : banning ? '배정하지 않을 자리를 누르세요. 다시 누르면 풀립니다.'
-    : fixing ? (s ? '학생을 앉힐 자리를 누르세요.' : unplaced(c, k).length ? '앉은 학생을 누르면 고정됩니다. 자리가 없는 학생은 아래 명단에서 끌어다 놓으세요.' : '고정할 학생을 누르세요. 다시 누르면 풀립니다.')
-    : s ? (seat ? '옮길 자리나 바꿀 학생을 누르세요.' : `옮길 ${josa(K.pick, '이나', '나')} 바꿀 학생을 누르세요.`)
-    : !seat ? `학생을 ${K.pick === '역할' ? '역할로' : '구역으로'} 끌어다 놓으세요. 명단으로 끌어 오면 배정이 취소됩니다.`
-    : c.students.some(x => placeOf(c, k, x.id)) ? '학생을 선택 및 드래그 방식으로 옮길 수 있습니다.' : '아래 명단의 학생을 자리로 끌어다 놓으세요.';
+  const say = now ? `학생 차례입니다. ${seat ? '빈자리를 선택하세요.' : `색칠한 ${josa(K.pick, '을', '를')} 선택하거나 번호를 드래그하세요.`}`
+    : banning ? '배정하지 않을 자리를 선택하세요. 다시 선택하면 풀립니다.'
+    : fixing ? (s ? '학생을 앉힐 자리를 선택하세요.' : unplaced(c, k).length ? '앉은 학생을 선택하면 고정됩니다. 자리가 없는 학생은 아래 명단에서 자리로 드래그하세요.' : '고정할 학생을 선택하세요. 다시 선택하면 풀립니다.')
+    : s ? (seat ? '옮길 자리나 바꿀 학생을 선택하세요.' : `옮길 ${josa(K.pick, '이나', '나')} 바꿀 학생을 선택하세요.`)
+    : !seat ? `학생을 선택 및 드래그 방식으로 ${K.pick}에 배정할 수 있습니다. 명단으로 옮기면 취소됩니다.`
+    : c.students.some(x => placeOf(c, k, x.id)) ? '학생을 선택 및 드래그 방식으로 옮길 수 있습니다.' : '아래 명단의 학생을 선택 및 드래그 방식으로 자리에 배정할 수 있습니다.';
   return el('div', { className: 'hint' }, el('span', { className: 'say' }, s ? el('b', { textContent: full(s) }) : '', say),
     seat && !banning ? keyed(btn(fixing ? '고정 마치기' : '자리 고정하기', () => { fixing = !fixing; banning = false; sel = ''; render(); }, fixing ? 'on' : ''), 'fixing') : '',
     seat && banning ? keyed(btn('금지 모두 풀기', () => actBack('seat', '금지한 자리를 모두 풀었습니다.', x => { x.seat.off = []; }), '', { disabled: !offOf(c).length }), 'unban') : '',
@@ -1615,7 +1615,7 @@ const keptBtn = (c, k) => keptOf(c, k).length ? keyed(btn(`저장한 ${keepWord(
 const keepBtns = (c, k) => [c.students.some(s => placeOf(c, k, s.id)) ? keyed(btn(`지금 ${keepWord(k)} 저장`, () => keepNow(k)), 'keep') : '', keptBtn(c, k)];
 async function keepNow(k) {
   const t = fixTag(stamp), f = tagFields(cur(), t, false, () => {});
-  if (!await openDialog({ title: `지금 ${keepWord(k)} 저장`, body: ['나중에 찾기 쉽게 표기할 것을 고르세요.', el('div', { className: 'bar' }, ...f.picks, f.memo)], ok: '저장' }) || !cur()) return;
+  if (!await openDialog({ title: `지금 ${keepWord(k)} 저장`, body: ['나중에 찾기 쉽게 표기할 것을 선택하세요.', el('div', { className: 'bar' }, ...f.picks, f.memo)], ok: '저장' }) || !cur()) return;
   const d = new Date(), p = n => String(n).padStart(2, '0');
   Object.assign(stamp, t);
   act(c => { c.saved.unshift({ id: newId(), k, at: `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`, tag: t, data: copyOf(c[k]) }); });
@@ -1765,7 +1765,7 @@ function drawPanel(c, k) {
   const d = c.draw[k], p = cands(c, k), rest = pool(c, k).length - p.length, now = d.cur && stu(c, d.cur), stop = blocked(c, k) || noSeat(c, k);
   const more = rest && !p.length && !d.queue.length, some = d.only && !more;
   const next = d.queue.length ? '다음 학생 부르기' : p.length ? '다음 번호 뽑기' : d.hold.length ? '보류한 학생 부르기' : '';
-  const state = id => id === d.cur ? '고르는 중' : placeOf(c, k, id) ? KIND[k].done : d.queue.includes(id) ? '차례 기다림' : '보류';
+  const state = id => id === d.cur ? '선택 중' : placeOf(c, k, id) ? KIND[k].done : d.queue.includes(id) ? '차례 기다림' : '보류';
   const box = el('section', { className: 'panel' }, el('h2', { textContent: '번호 뽑기' }));
   const face = el('div', { className: 'face', ariaLive: 'polite' }, ...(now ? bigLabel(now) : [el('div', { className: 'wait', textContent: stop || (more ? '후보를 모두 뽑았습니다' : next ? `남은 ${some ? '후보' : '학생'} ${p.length + d.queue.length}명` + (d.hold.length ? ` · 보류 ${d.hold.length}명` : '') : '모두 정했습니다') })]));
   if (now) face.dataset.drag = now.id;
@@ -1997,7 +1997,7 @@ function lotPage(c, bar, done) {
   return [box('방법과 대상', bar), el('section', { className: 'res solo' }, resHead(free ? '제비뽑기' : `${clsTitle(c)} 제비뽑기`, ''), tools,
     !all.length ? el('p', { textContent: '기본 자료에서 학생 명렬표를 먼저 입력해 주세요.' })
       : !n ? el('p', { className: 'count', textContent: '당첨 수와 후보 번호를 입력하고 [제비 만들기]를 누르세요.' })
-      : el('div', { className: 'bar run' }, el('p', { className: 'note', textContent: seen < n ? '칸을 누르면 한 명씩 확인합니다.' : '모두 확인했습니다.' }),
+      : el('div', { className: 'bar run' }, el('p', { className: 'note', textContent: seen < n ? '칸을 선택하면 한 명씩 확인합니다.' : '모두 확인했습니다.' }),
         seen < n ? keyed(btn('한꺼번에 확인', () => done(() => { lots().open = [...lots().ids]; }), 'main'), 'openAll') : ''),
     n ? el('p', { className: 'count', textContent: `후보 ${n}명 · 당첨 ${l.win}명 · 확인 ${seen}명 · 남은 당첨 ${l.win - got}명` }) : '',
     el('div', { className: 'lots', ariaLive: 'polite' }, ...l.ids.map(x => {
