@@ -68,8 +68,7 @@ dialog .bar+.bar{margin-top:14px}
 .work.with{grid-template-columns:minmax(0,1fr) clamp(320px,30vw,460px)}
 .res h2{font-size:26px;text-align:center}
 .on{background:var(--mainbg);border-color:var(--main);color:var(--main);font-weight:700}
-.hint{min-height:44px;display:flex;flex-wrap:wrap;gap:8px;align-items:center;color:var(--sub);margin:0 0 12px}
-.hint b{color:var(--ink)}
+.hint{min-height:44px;display:flex;flex-wrap:wrap;gap:8px;align-items:center;color:var(--ink);margin:0 0 12px;background:var(--soft);border-radius:8px;padding:6px 12px}
 .seats{container-type:inline-size;margin:0 auto}
 .grid{display:grid;gap:8px 0}
 .seat{min-width:0;min-height:72px;padding:4px 0;line-height:1.25;font-size:var(--fs);font-weight:700;overflow-wrap:anywhere;display:flex;flex-direction:column;align-items:center;justify-content:center}
@@ -134,7 +133,6 @@ dialog .bar+.bar{margin-top:14px}
 .end{margin-left:auto}
 .res>.bar{margin-bottom:12px}
 #page>.bar{justify-content:flex-end}
-.hint{background:var(--soft);border-radius:8px;padding:6px 12px;color:var(--ink)}
 .lanes{display:grid;gap:16px;align-items:start}
 .lanes.two{grid-template-columns:minmax(0,1fr) minmax(150px,220px)}
 .rows{display:grid;gap:10px}
@@ -154,21 +152,19 @@ dialog .bar+.bar{margin-top:14px}
 .seat.over{border:2.5px solid var(--main);background:var(--mainbg);box-shadow:0 0 0 3px var(--main)}
 .ghost{position:fixed;left:0;top:0;z-index:50;pointer-events:none;background:var(--main);color:#fff;font-size:19px;font-weight:700;border-radius:8px;padding:8px 16px;white-space:nowrap}
 @media(max-width:700px){.rows .card{grid-template-columns:minmax(0,1fr)}.rows .card .chips{grid-column:1;grid-row:auto}}
-@media(max-width:860px){.steps{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:860px){main{grid-template-columns:minmax(0,1fr);padding:12px}.steps{grid-template-columns:minmax(0,1fr)}}
 #print{display:none}
 @media(max-width:1000px){
  .work.with{grid-template-columns:minmax(0,1fr)}
  .work.with .panel{order:-1;position:static}
  .panel .rec{max-height:170px}
+ .item{grid-template-columns:minmax(0,1fr) 84px auto}.item .d{grid-column:1/-1;grid-row:2}
 }
 @media(min-width:600px) and (max-width:1000px){
  .panel{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:0 20px;align-items:center}
  .panel h2,.panel .rec{grid-column:1/-1}
  .panel .big{font-size:200px}
  .panel .bigname{font-size:62px}
-}
-@media(max-width:1000px){
- .item{grid-template-columns:minmax(0,1fr) 84px auto}.item .d{grid-column:1/-1;grid-row:2}
 }
 @media print{
  body{background:#fff}
@@ -177,7 +173,6 @@ dialog .bar+.bar{margin-top:14px}
  #print img{display:block;break-after:page}
  #print img:last-child{break-after:auto}
 }
-@media(max-width:860px){main{grid-template-columns:minmax(0,1fr);padding:12px}}
 </style>
 </head>
 <body>
@@ -379,7 +374,6 @@ function render() {
   const c = cur();
   $('clsBox').hidden = $('roster').hidden = !c;
   $('none').hidden = !!c;
-  $('newCls').hidden = $('delCls').hidden = $('demo').hidden = !c;
   $('newCls').closest('section').hidden = !c && !db.classes.length;
   $('exp').disabled = !c;
   $('clsErr').textContent = $('stErr').textContent = '';
@@ -711,7 +705,6 @@ async function importData(file) {
   try {
     const raw = JSON.parse(await file.text());
     if (raw.app !== KEY) throw new Error('다른 파일');
-    delete raw.app;
     inDb = checkDb(raw);
     if (!inDb.classes.length) throw new Error('빈 파일');
   } catch (e) {
@@ -989,8 +982,7 @@ function methodBody(c, k, now) {
   const left = unplaced(c, k).length, movable = c.students.some(s => placeOf(c, k, s.id) && !(seat && isFixed(c, s.id)));
   if (now === 'pick' && left) return [c.draw[k].queue.length ? note('뽑아 둔 순서가 끝나면 후보 번호를 바꿀 수 있습니다.')
     : row(onlyField(c.draw[k].only, c.students.map(s => s.no), v => act(x => { x.draw[k].only = v; }))), note(`번호를 뽑으면 그 학생이 ${josa(KIND[k].pick, '을', '를')} 고릅니다.`)];
-  if (now === 'pick') return [note(left ? `번호를 뽑으면 그 학생이 ${josa(KIND[k].pick, '을', '를')} 고릅니다.`
-    : `모두 ${word}되어 있습니다. 학생이 새로 고르게 하려면 [모두 비우기]를 먼저 누르세요.`)];
+  if (now === 'pick') return [note(`모두 ${word}되어 있습니다. 학생이 새로 고르게 하려면 [모두 비우기]를 먼저 누르세요.`)];
   if (!left && !movable) return [note('모든 학생의 자리가 고정되어 있습니다.')];
   const run = fn => () => { sel = ''; fixing = false; act(fn); };
   if (now === 'order') return [row(
