@@ -57,7 +57,9 @@ dialog p{margin:0 0 10px;white-space:pre-line}
 .btns{display:flex;justify-content:flex-end;gap:8px;margin-top:18px}
 .prev{border:1.5px solid var(--line);border-radius:8px;max-height:34vh;overflow:auto;padding:8px 14px;margin-top:12px;columns:160px}
 .prev div{break-inside:avoid}
-#toast{position:fixed;left:50%;bottom:28px;transform:translateX(-50%);background:var(--ink);color:#fff;padding:12px 22px;border-radius:8px;max-width:92vw}
+#toast.undo{left:10px;bottom:12px;transform:none;padding:10px 12px}
+#toast button{margin-left:14px;min-height:40px;padding:4px 14px;background:#fff;color:var(--ink);font-weight:700}
+#toast{z-index:20;position:fixed;left:50%;bottom:28px;transform:translateX(-50%);background:var(--ink);color:#fff;padding:12px 22px;border-radius:8px;max-width:92vw}
 [hidden]{display:none!important}
 #page{max-width:1700px;margin:0 auto;padding:16px 20px;display:grid;grid-template-columns:minmax(0,1fr);gap:16px}
 .bar{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:end}
@@ -304,12 +306,18 @@ function el(tag, props, ...kids) {
   return e;
 }
 let toastTimer;
-function toast(msg) {
-  $('toast').textContent = msg;
-  $('toast').hidden = false;
+/* undo를 주면 [되돌리기]가 함께 나온다 */
+function toast(msg, undo) {
+  const t = $('toast');
+  t.replaceChildren(msg, undo ? el('button', { type: 'button', textContent: '되돌리기', onclick: () => { t.hidden = true; undo(); } }) : '');
+  /* 되돌리기는 이어서 옮길 때 자리를 가리지 않게 왼쪽 아래에 띄운다 */
+  t.classList.toggle('undo', !!undo);
+  t.hidden = false;
   clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => { $('toast').hidden = true; }, 3500);
+  toastTimer = setTimeout(() => { t.hidden = true; }, undo ? 8000 : 3500);
 }
+/* 자료가 또 바뀌었거나 다른 화면으로 가면 되돌리기를 거둔다 */
+const dropUndo = () => { if ($('toast').querySelector('button')) $('toast').hidden = true; };
 function warn(msg) { $('warn').textContent = msg; $('warn').hidden = !msg; }
 
 /* 창 띄우기. ok를 누르면 onOk()의 값(없으면 true), 취소하면 null. onOk가 false를 주면 닫지 않는다 */
@@ -394,6 +402,7 @@ function load() {
   warn('저장된 자료를 읽지 못했습니다. 보관해 둔 자료 파일이 있으면 불러와 주세요.');
 }
 function save() {
+  dropUndo();
   if (cur()) fix(cur());
   try {
     const text = JSON.stringify(db);
@@ -969,9 +978,25 @@ const stu = (c, id) => c.students.find(s => s.id === id);
 const btn = (text, onclick, cls = '', more = {}) => el('button', { type: 'button', textContent: text, onclick, className: cls, ...more });
 const keyed = (e, k) => { e.dataset.k = k; return e; };
 const act = fn => { fn(cur()); save(); render(); };
+/* 배정을 바꾸고, 바꾼 직후에만 되돌리기를 보인다. 평소 화면에는 단추를 두지 않는다 */
+function actBack(k, msg, fn) {
+  const c = cur(), id = c.id, old = copyOf([c[k], c.draw[k], stamp]);
+  act(fn);
+  toast(msg, () => {
+    const now = cur();
+    if (!now || now.id !== id) return;
+    sel = '';
+    Object.assign(stamp, old[2]);
+    act(x => { [x[k], x.draw[k]] = old; });
+    toast('되돌렸습니다.');
+  });
+}
+/* 빠르게 두 번 눌러 뽑은 학생이 바로 보류되거나 두 명이 뽑히지 않게 한다 */
+let tapGap = 700, lastTap = 0;
+const once = fn => () => { const t = Date.now(); if (t - lastTap < tapGap) return; lastTap = t; fn(); };
 const curPick = (c, k) => !fixing && methodOf(c, k) === 'pick' ? c.draw[k].cur : '';
 
-function go(t) { tab = t; sel = ''; fixing = false; render(); scrollTo(0, 0); }
+function go(t) { dropUndo(); tab = t; sel = ''; fixing = false; render(); scrollTo(0, 0); }
 function showPage() {
   for (const b of document.querySelectorAll('nav button')) {
     if (b.dataset.tab === tab) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current');
@@ -1057,7 +1082,7 @@ function methodBody(c, k, now) {
     note(c.draw[k].queue.length ? '뽑아 둔 순서가 끝나면 후보 번호를 바꿀 수 있습니다.' : `번호를 뽑으면 그 학생이 ${josa(KIND[k].pick, '을', '를')} 고릅니다.`)];
   if (now === 'pick') return [note(`모두 ${word}되어 있습니다. 학생이 새로 고르게 하려면 [모두 비우기]를 먼저 누르세요.`)];
   if (!left && !movable) return [note('모든 학생의 자리가 고정되어 있습니다.')];
-  const run = fn => () => { sel = ''; fixing = false; act(fn); };
+  const run = fn => () => { sel = ''; fixing = false; if (movable) actBack(k, `${josa(word, '을', '를')} 바꿨습니다.`, fn); else act(fn); };
   if (now === 'order') return [row(
     choice('앉는 순서', orderWay, [['window', '창문부터'], ['door', '앞문부터']], v => { orderWay = v; render(); }, 'way'),
     keyed(btn('번호순으로 배치', async () => {
@@ -1077,7 +1102,7 @@ async function clearAll(k) {
     body: [k === 'seat' ? '고정한 자리만 두고 모두 비울까요?' : '배정한 학생을 모두 뺄까요?', el('label', { className: 'chk' }, i, '번호 뽑기 기록도 초기화')]
   })) return;
   sel = '';
-  act(c => {
+  actBack(k, '모두 비웠습니다.', c => {
     for (const s of c.students) if (!(k === 'seat' && isFixed(c, s.id))) setPlace(c, k, s.id, '');
     if (i.checked) c.draw[k] = {};
   });
@@ -1103,7 +1128,7 @@ function tapStudent(c, k, id) {
     if (lockMsg(c, k, sel, id)) return;
     const one = sel;
     sel = '';
-    act(x => { setPlace(x, k, one, ''); setPlace(x, k, id, a); setPlace(x, k, one, b); });
+    actBack(k, '옮겼습니다.', x => { setPlace(x, k, one, ''); setPlace(x, k, id, a); setPlace(x, k, one, b); });
     return;
   }
   render();
@@ -1134,7 +1159,8 @@ async function tapPlace(k, place, name) {
   const one = sel, first = !placeOf(c, k, one);
   /* 처음 앉힌 학생은 바로 고정할 수 있게 고른 채로 둔다 */
   if (fixing || !(k === 'seat' && first)) sel = '';
-  act(x => { setPlace(x, k, one, place); if (fixing) x.seat.fixed.push(one); });
+  const put = x => { setPlace(x, k, one, place); if (fixing) x.seat.fixed.push(one); };
+  if (first) act(put); else actBack(k, '옮겼습니다.', put);
 }
 function hintBar(c, k) {
   const now = curPick(c, k), s = stu(c, now || sel), K = KIND[k], seat = k === 'seat';
@@ -1157,7 +1183,7 @@ function placeMenu() {
     k !== 'seat' ? '' : keyed(isFixed(c, sel)
       ? btn('고정 풀기', () => act(x => { x.seat.fixed = x.seat.fixed.filter(i => i !== sel); }))
       : btn('자리 고정', () => act(x => { x.seat.fixed.push(sel); })), 'fix'),
-    btn('배정 취소', () => { if (lockMsg(cur(), k, sel)) return; const id = sel; sel = ''; act(x => setPlace(x, k, id, '')); }),
+    btn('배정 취소', () => { if (lockMsg(cur(), k, sel)) return; const id = sel; sel = ''; actBack(k, '배정을 취소했습니다.', x => setPlace(x, k, id, '')); }),
     btn('선택 해제', () => { sel = ''; render(); }));
   res.append(menu);
   const r = b.getBoundingClientRect(), o = res.getBoundingClientRect(), w = menu.offsetWidth, h = menu.offsetHeight;
@@ -1292,20 +1318,21 @@ function dragEnd() {
 function dropTo(id, place, chip) {
   const c = cur(), k = tab, a = placeOf(c, k, id), now = curPick(c, k);
   if (place === a) return;
+  const move = fn => actBack(k, !place ? '배정을 취소했습니다.' : a ? '옮겼습니다.' : '배정했습니다.', fn);
   /* 뽑힌 학생은 눌러서 고를 때와 같이 확인을 거친다 */
   if (now && !a) {
     const i = k === 'seat' ? null : c[k].items.find(x => x.id === place), open = i ? inItem(c, k, place).length < i.n : freeSeats(c).includes(place);
     if (!open) toast(i ? '인원이 찼습니다.' : '이미 선택된 자리입니다.');
     else if (id === now) tapPlace(k, place, i?.name);
     /* 보류했거나 차례를 기다리는 학생은 고르는 차례를 그대로 두고 바로 배치한다 */
-    else act(x => setPlace(x, k, id, place));
+    else move(x => setPlace(x, k, id, place));
     return;
   }
   if (k === 'seat') {
     const other = Object.keys(c.seat.at).find(x => c.seat.at[x] === place);
     if (lockMsg(c, k, id, other)) return;
     sel = '';
-    act(x => {
+    move(x => {
       if (other) setPlace(x, k, other, a);
       setPlace(x, k, id, place);
       if (fixing && place) x.seat.fixed.push(id);
@@ -1314,9 +1341,9 @@ function dropTo(id, place, chip) {
   }
   sel = '';
   const item = c[k].items.find(i => i.id === place);
-  if (!place) act(x => setPlace(x, k, id, ''));
-  else if (item && inItem(c, k, place).length < item.n) act(x => setPlace(x, k, id, place));
-  else if (item && chip && placeOf(c, k, chip) === place) act(x => { setPlace(x, k, chip, a); setPlace(x, k, id, place); });
+  if (!place) move(x => setPlace(x, k, id, ''));
+  else if (item && inItem(c, k, place).length < item.n) move(x => setPlace(x, k, id, place));
+  else if (item && chip && placeOf(c, k, chip) === place) move(x => { setPlace(x, k, chip, a); setPlace(x, k, id, place); });
   else toast('인원이 찼습니다. 바꿀 학생 위에 놓으면 서로 바뀝니다.');
 }
 addEventListener('pointerdown', e => {
@@ -1370,9 +1397,9 @@ function drawPanel(c, k) {
   if (now) face.dataset.drag = now.id;
   const go = el('div', { className: 'stack go' }), b = el('div', { className: 'stack' });
   box.append(go, face, b);
-  if (now) go.append(keyed(btn('보류', () => act(x => drawHold(x, k))), 'next'));
-  else if (next && !stop) go.append(keyed(btn(next, () => { sel = ''; fixing = false; act(x => drawNext(x, k)); }, 'main'), 'next'));
-  if (more && !now && !stop) go.append(keyed(btn(`나머지 ${rest}명 이어서 뽑기`, () => { sel = ''; fixing = false; act(x => { x.draw[k].only = ''; drawNext(x, k); }); }, next ? '' : 'main'), 'more'));
+  if (now) go.append(keyed(btn('보류', once(() => act(x => drawHold(x, k)))), 'next'));
+  else if (next && !stop) go.append(keyed(btn(next, once(() => { sel = ''; fixing = false; act(x => drawNext(x, k)); }), 'main'), 'next'));
+  if (more && !now && !stop) go.append(keyed(btn(`나머지 ${rest}명 이어서 뽑기`, once(() => { sel = ''; fixing = false; act(x => { x.draw[k].only = ''; drawNext(x, k); }); }), next ? '' : 'main'), 'more'));
   if (p.length && !stop) b.append(keyed(btn(d.only ? '후보 순서 한 번에 뽑기' : '전체 순서 한 번에 뽑기', () => act(x => drawAll(x, k))), 'all'));
   b.append(keyed(btn('뽑기 기록 초기화', async () => {
     if (await openDialog({ title: '뽑기 기록 초기화', body: `${KIND[k].tab}의 뽑기 기록을 지울까요?\n이미 정한 ${josa(KIND[k].pick, '은', '는')} 그대로 둡니다.`, ok: '초기화' })) act(x => { x.draw[k] = { only: x.draw[k].only }; });
@@ -1396,7 +1423,9 @@ async function setSeats(pair, cols) {
   if (pair && cols % 2) cols++;
   if (cols !== c.seat.cols && Object.keys(c.seat.at).length) {
     if (!await openDialog({ title: '줄 수 바꾸기', body: `줄 수를 ${cols}줄로 바꾸면 고정한 자리까지 모두 비웁니다. 바꿀까요?`, ok: '바꾸기' }) || !(c = again(c))) { render(); return; }
-    c.seat.at = {};
+    sel = '';
+    actBack('seat', '줄 수를 바꾸고 자리를 비웠습니다.', x => { x.seat.at = {}; Object.assign(x.seat, { pair, cols }); });
+    return;
   }
   Object.assign(c.seat, { pair, cols });
   sel = '';
@@ -1585,10 +1614,10 @@ function soloPage(c) {
   if (all.length) bar.append(onlyField(d.only, all.map(no), v => done(() => { soloData(c).d.only = v; })));
   const run = el('div', { className: 'bar run' }), tools = row(...(free ? [] : showOpts()));
   if (left.length) run.append(
-    keyed(btn('한 명 뽑기', () => draw(false), 'main'), 'one'),
+    keyed(btn('한 명 뽑기', once(() => draw(false)), 'main'), 'one'),
     keyed(btn(d.only ? '후보 순서 한 번에 뽑기' : d.order.length ? '남은 순서 한 번에 뽑기' : '전체 순서 한 번에 뽑기', () => draw(true)), 'all'));
   else if (rest.length) run.append(el('p', { className: 'note', textContent: '후보를 모두 뽑았습니다.' }),
-    keyed(btn(`나머지 ${rest.length}명 이어서 뽑기`, () => { soloData(c).d.only = ''; draw(false); }, 'main'), 'more'));
+    keyed(btn(`나머지 ${rest.length}명 이어서 뽑기`, once(() => { soloData(c).d.only = ''; draw(false); }), 'main'), 'more'));
   else if (all.length) run.append(el('p', { className: 'note', textContent: '모두 뽑았습니다. 새로 뽑으려면 [뽑기 기록 초기화]를 누르세요.' }));
   if (d.order.length) tools.append(
     keyed(btn('뽑기 기록 초기화', async () => { if (await openDialog({ title: '뽑기 기록 초기화', body: '단독 뽑기 기록을 지울까요?', ok: '초기화' })) done(() => { const s = soloData(cur()); s.d.order = []; s.d.cur = s.free ? 0 : ''; }); }, 'end'), 'reset'));
@@ -1842,7 +1871,7 @@ $('addForm').onsubmit = e => {
   $('addName').focus();
 };
 /* 같은 프로그램을 두 창에 열었을 때 서로 덮어쓰지 않게 최신 자료로 맞춘다 */
-addEventListener('storage', e => { if (e.key === KEY) { load(); render(); } });
+addEventListener('storage', e => { if (e.key === KEY) { dropUndo(); load(); render(); } });
 
 db = emptyDb();
 load();
