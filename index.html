@@ -330,11 +330,11 @@ function toast(msg, undo) {
 const dropUndo = () => { if ($('toast').querySelector('button')) $('toast').hidden = true; };
 function warn(msg) { $('warn').textContent = msg; $('warn').hidden = !msg; }
 
-/* 창 띄우기. ok를 누르면 onOk()의 값(없으면 true), 취소하면 null. onOk가 false를 주면 닫지 않는다 */
-function openDialog({ title, body, ok = '확인', cancel = '취소', onOk, wide }) {
+/* 창 띄우기. 창 안에 더 중요한 단추가 있으면 okCls를 비워 연하게 한다. ok를 누르면 onOk()의 값(없으면 true), 취소하면 null. onOk가 false를 주면 닫지 않는다 */
+function openDialog({ title, body, ok = '확인', cancel = '취소', onOk, wide, okCls = 'main' }) {
   return new Promise(done => {
     const end = r => { if (d.open) d.close(); d.remove(); done(r); };
-    const okBtn = el('button', { className: 'main', textContent: ok });
+    const okBtn = el('button', { className: okCls, textContent: ok });
     const form = el('form', {}, el('h2', { textContent: title }));
     form.append(...[].concat(body).map(b => typeof b === 'string' ? el('p', { textContent: b }) : b));
     const btns = el('div', { className: 'btns' });
@@ -1045,7 +1045,7 @@ function actBack(k, msg, fn) {
   });
 }
 /* 빠르게 두 번 눌러 뽑은 학생이 바로 보류되거나 두 명이 뽑히지 않게 한다 */
-let tapGap = 700, lastTap = 0;
+let tapGap = 700, lastTap = 0, lastPick = 0;
 const once = fn => () => { const t = Date.now(); if (t - lastTap < tapGap) return; lastTap = t; fn(); };
 const curPick = (c, k) => !fixing && !banning && methodOf(c, k) === 'pick' ? c.draw[k].cur : '';
 
@@ -1168,7 +1168,8 @@ function lockMsg(c, k, ...who) {
   return !!f;
 }
 function tapStudent(c, k, id) {
-  if (banning) return;
+  /* 자리를 빠르게 두 번 눌러 방금 앉은 학생이 옮길 학생으로 골라지지 않게 한다 */
+  if (banning || Date.now() - lastPick < tapGap) return;
   if (curPick(c, k)) { toast(`뽑힌 학생이 ${josa(KIND[k].pick, '을', '를')} 고르거나 보류한 뒤에 옮길 수 있습니다.`); return; }
   const a = sel && placeOf(c, k, sel), b = placeOf(c, k, id);
   if (fixing && b) {
@@ -1204,16 +1205,14 @@ function tapDrawn(k, id) {
   sel = id;
   act(x => { if (x.draw[k].cur) drawTurn(x, k, ''); });
 }
-/* 빈자리나 인원이 남은 구역·역할을 눌렀을 때. */
-async function tapPlace(k, place, name) {
+/* 빈자리나 인원이 남은 구역·역할을 눌렀을 때. 뽑힌 학생은 묻지 않고 바로 정하고, 잘못 눌렀으면 되돌리기로 다시 고른다 */
+function tapPlace(k, place) {
   const c = cur(), id = curPick(c, k);
   const open = x => k === 'seat' ? freeSeats(x).includes(place) : x[k].items.some(i => i.id === place && inItem(x, k, i.id).length < i.n);
   if (id) {
-    const ok = await openDialog({ title: `${KIND[k].pick} 확인`, body: k === 'seat' ? `${full(stu(c, id))} 학생의 자리를 이곳으로 정할까요?` : `${full(stu(c, id))} 학생의 ${KIND[k].pick}: ${name}\n이대로 정할까요?`, ok: '확정' });
-    const now = cur();
-    if (!ok || !now || curPick(now, k) !== id) return;
-    if (!open(now)) { toast('이미 선택된 곳입니다.'); return; }
-    act(x => setPlace(x, k, id, place));
+    if (!open(c)) { toast('이미 선택된 곳입니다.'); return; }
+    lastPick = Date.now();
+    actBack(k, `${full(stu(c, id))} 학생의 ${josa(KIND[k].pick, '을', '를')} 정했습니다.`, x => setPlace(x, k, id, place));
     return;
   }
   if (!sel || !open(c) || lockMsg(c, k, sel)) return;
@@ -1383,11 +1382,11 @@ function dropTo(id, place, chip) {
   const c = cur(), k = tab, a = placeOf(c, k, id), now = curPick(c, k);
   if (place === a) return;
   const move = fn => actBack(k, !place ? '배정을 취소했습니다.' : a ? '옮겼습니다.' : '배정했습니다.', fn);
-  /* 뽑힌 학생은 눌러서 고를 때와 같이 확인을 거친다 */
+  /* 뽑힌 학생은 눌러서 고를 때와 같다 */
   if (now && !a) {
     const i = k === 'seat' ? null : c[k].items.find(x => x.id === place), open = i ? inItem(c, k, place).length < i.n : freeSeats(c).includes(place);
     if (!open) toast(i ? '인원이 찼습니다.' : '이미 선택된 자리입니다.');
-    else if (id === now) tapPlace(k, place, i?.name);
+    else if (id === now) tapPlace(k, place);
     /* 보류했거나 차례를 기다리는 학생은 고르는 차례를 그대로 두고 바로 배치한다 */
     else move(x => setPlace(x, k, id, place));
     return;
@@ -1464,7 +1463,7 @@ function drawPanel(c, k) {
   if (now) go.append(keyed(btn('보류', once(() => act(x => drawHold(x, k)))), 'next'));
   else if (next && !stop) go.append(keyed(btn(next, once(() => { sel = ''; fixing = banning = false; act(x => drawNext(x, k)); }), 'main'), 'next'));
   if (more && !now && !stop) go.append(keyed(btn(`나머지 ${rest}명 이어서 뽑기`, once(() => { sel = ''; fixing = banning = false; act(x => { x.draw[k].only = ''; drawNext(x, k); }); }), next ? '' : 'main'), 'more'));
-  if (p.length && !stop) b.append(keyed(btn(d.only ? '후보 순서 한 번에 뽑기' : '전체 순서 한 번에 뽑기', () => act(x => drawAll(x, k))), 'all'));
+  if (p.length && !stop) b.append(keyed(btn(d.only ? '후보 순서 한 번에 뽑기' : '전체 순서 한 번에 뽑기', () => actBack(k, '순서를 한 번에 뽑았습니다.', x => drawAll(x, k))), 'all'));
   b.append(keyed(btn('뽑기 기록 초기화', async () => {
     if (await openDialog({ title: '뽑기 기록 초기화', body: `${KIND[k].tab}의 뽑기 기록을 지울까요?\n이미 정한 ${josa(KIND[k].pick, '은', '는')} 그대로 둡니다.`, ok: '초기화' })) act(x => { x.draw[k] = { only: x.draw[k].only }; });
   }, '', { disabled: !d.order.length }), 'reset'));
@@ -1583,7 +1582,7 @@ function boardPage(c, k) {
     /* 칸 전체를 눌러 고른다. 단추를 따로 넣지 않아 번호를 뽑아도 칸이 밀리지 않는다 */
     if (now || (sel && c[k].to[sel] !== i.id)) {
       if (!isFull) card.classList.add('can');
-      card.append(keyed(btn('', () => tapPlace(k, i.id, i.name), 'cover', { disabled: isFull, ariaLabel: i.name + (isFull ? ': 마감' : now ? ': 선택' : ': 여기로 옮기기') }), 'i' + i.id));
+      card.append(keyed(btn('', () => tapPlace(k, i.id), 'cover', { disabled: isFull, ariaLabel: i.name + (isFull ? ': 마감' : now ? ': 선택' : ': 여기로 옮기기') }), 'i' + i.id));
     }
     return card;
   });
@@ -1701,6 +1700,12 @@ function soloPage(c) {
   /* 누르는 순간의 자료로 뽑는다(후보 칸을 고치고 바로 누를 때도 맞게) */
   const draw = every => done(() => { const { d, left } = soloData(c); if (!left.length) return; const x = every ? shuffle(left) : [left[rnd(left.length)]]; d.order.push(...x); d.cur = every ? (free ? 0 : '') : x[0]; });
   const done = fn => { fn(); save(); render(); };
+  /* 잘못 눌러도 앞서 뽑은 기록을 잃지 않게 한 번에 뽑은 직후에는 되돌릴 수 있다. 자료가 바뀌면 toast가 거두어진다 */
+  const drawRest = () => {
+    const old = copyOf(soloData(c).d);
+    draw(true);
+    toast('순서를 한 번에 뽑았습니다.', () => { done(() => Object.assign(soloData(cur()).d, { order: old.order, cur: old.cur })); toast('되돌렸습니다.'); });
+  };
   /* 인원수나 결번을 바꾸면 없어진 번호를 후보에서도 빼고 알린다. 제비는 다시 뽑는다 */
   const setFree = v => done(() => {
     const was = db.free, lot = was.lots || {};
@@ -1721,7 +1726,7 @@ function soloPage(c) {
   const run = el('div', { className: 'bar run' }), tools = row(...(free ? [] : showOpts()));
   if (left.length) run.append(
     keyed(btn('한 명 뽑기', once(() => draw(false)), 'main'), 'one'),
-    keyed(btn(d.only ? '후보 순서 한 번에 뽑기' : d.order.length ? '남은 순서 한 번에 뽑기' : '전체 순서 한 번에 뽑기', () => draw(true)), 'all'));
+    keyed(btn(d.only ? '후보 순서 한 번에 뽑기' : d.order.length ? '남은 순서 한 번에 뽑기' : '전체 순서 한 번에 뽑기', drawRest), 'all'));
   else if (rest.length) run.append(el('p', { className: 'note', textContent: '후보를 모두 뽑았습니다.' }),
     keyed(btn(`나머지 ${rest.length}명 이어서 뽑기`, once(() => { soloData(c).d.only = ''; draw(false); }), 'main'), 'more'));
   else if (all.length) run.append(el('p', { className: 'note', textContent: '모두 뽑았습니다. 새로 뽑으려면 [뽑기 기록 초기화]를 누르세요.' }));
@@ -1945,7 +1950,7 @@ function output(k) {
     btn('인쇄', run(async () => { await preparePrint(papers, db.opts.land); print(); }), 'main'),
     btn('이미지로 저장', run(async () => { for (const [i, cv] of papers.entries()) saveBlob(await toBlob(cv, 'image/png'), name() + (papers.length > 1 ? ` ${i + 1}쪽` : '') + '.png'); toast('이미지를 다운로드 폴더에 저장합니다.'); })),
     btn('PDF로 저장', run(async () => { saveBlob(await makePdf(papers, db.opts.land), name() + '.pdf'); toast('PDF를 다운로드 폴더에 저장합니다.'); })));
-  openDialog({ title: '인쇄·저장', body: [...(left ? [`아직 배정되지 않은 학생이 ${left}명 있습니다.`] : []), when, tools, paper], ok: '닫기', cancel: '', wide: true });
+  openDialog({ title: '인쇄·저장', body: [...(left ? [`아직 배정되지 않은 학생이 ${left}명 있습니다.`] : []), when, tools, paper], ok: '닫기', cancel: '', wide: true, okCls: '' });
 }
 
 /* ───────── 연결 ───────── */
