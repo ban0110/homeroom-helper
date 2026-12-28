@@ -888,11 +888,18 @@ function shuffle(list) {
   return a;
 }
 /* 아직 배정하지 않은 학생만 무작위로 배정. all이면 고정한 자리를 뺀 전체를 다시 섞는다 */
+/* 자동으로 앉힐 자리 n개. way 쪽 세로줄의 맨 앞에서 뒤로, 다음 줄로 가는 차례로 돌려준다.
+   혼자 앉기는 마지막 세로줄의 맨 뒤부터 비운다. 한 줄이 통째로 빌 만큼 남거나 짝 앉기면 맨 뒷줄을 비운다 */
+function seatsToFill(c, way, n) {
+  const side = (way === 'door') === (c.seat.door === 'right') ? -1 : 1, rows = seatRows(c);
+  const byLine = (a, b) => side * (a[1] - b[1]) || a[0] - b[0], byRow = (a, b) => a[0] - b[0] || side * (a[1] - b[1]);
+  const lastLine = !c.seat.pair && rows * c.seat.cols - c.students.length < rows;
+  return freeSeats(c).map(p => p.split(',').map(Number)).sort(lastLine ? byLine : byRow).slice(0, n).sort(byLine).map(p => p.join(','));
+}
 function randomFill(c, k, all) {
   if (all) for (const s of c.students) if (!(k === 'seat' && isFixed(c, s.id))) setPlace(c, k, s.id, '');
   const who = shuffle(unplaced(c, k).map(s => s.id));
-  /* 자리는 앞줄부터 채워 남는 자리가 맨 뒷줄에 오게 한다 */
-  const slots = k === 'seat' ? freeSeats(c) : c[k].items.flatMap(i => Array(i.n - inItem(c, k, i.id).length).fill(i.id));
+  const slots = k === 'seat' ? seatsToFill(c, 'window', who.length) : c[k].items.flatMap(i => Array(i.n - inItem(c, k, i.id).length).fill(i.id));
   who.forEach((id, i) => { if (slots[i]) setPlace(c, k, id, slots[i]); });
 }
 
@@ -900,11 +907,8 @@ function randomFill(c, k, all) {
 function orderFill(c, way) {
   for (const s of c.students) if (!isFixed(c, s.id)) setPlace(c, 'seat', s.id, '');
   const who = unplaced(c, 'seat');
-  /* 앉을 자리를 앞줄부터 정해 두므로, 어느 쪽부터 앉혀도 남는 자리는 맨 뒷줄에 온다 */
-  const side = (way === 'door') === (c.seat.door === 'right') ? -1 : 1;
-  const seats = freeSeats(c).map(p => p.split(',').map(Number)).sort((a, b) => a[0] - b[0] || side * (a[1] - b[1])).slice(0, who.length);
-  seats.sort((a, b) => side * (a[1] - b[1]) || a[0] - b[0]);
-  who.forEach((s, i) => setPlace(c, 'seat', s.id, seats[i].join(',')));
+  const seats = seatsToFill(c, way, who.length);
+  who.forEach((s, i) => setPlace(c, 'seat', s.id, seats[i]));
 }
 
 /* 번호 뽑기: 자리·구역·역할을 고를 학생 */
