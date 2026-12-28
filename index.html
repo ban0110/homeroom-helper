@@ -190,6 +190,12 @@ main.start{grid-template-columns:minmax(0,1fr)}
 .acts{justify-content:center;margin-top:18px;border-top:1.5px solid var(--line);padding-top:16px}
 /* 긴 이름이 뽑혀 두 줄이 되어도 단추 높이 안에 들어가 자리표가 밀리지 않게 한다 */
 .say{flex:1 1 240px;min-width:0;margin:-3px 0;line-height:1.25}
+.say{display:grid;align-items:center}
+.say>span{grid-area:1/1}
+.say .dash{display:block;padding-left:.75em;text-indent:-.75em}
+.say.duo{margin:4px 0;line-height:1.45}
+.say.low{margin:0;line-height:1.4}
+.ghost2{visibility:hidden}
 .say b{margin-right:8px}
 .res{position:relative}
 .menu{position:absolute;z-index:5;display:flex;gap:4px;background:#fff;border:2px solid var(--main);border-radius:8px;padding:4px;box-shadow:0 4px 14px rgba(20,30,40,.3)}
@@ -1540,9 +1546,12 @@ function hintBar(c, k) {
     : banning ? '배정하지 않을 자리를 선택하세요. 다시 선택하면 풀립니다.'
     : fixing ? (s ? '학생을 앉힐 자리를 선택하세요.' : unplaced(c, k).length ? '앉은 학생을 선택하면 고정됩니다. 자리가 없는 학생은 아래 명단에서 자리로 드래그하세요.' : '고정할 학생을 선택하세요. 다시 선택하면 풀립니다.')
     : s ? (seat ? '옮길 자리나 바꿀 학생을 선택하세요.' : `옮길 ${josa(K.pick, '이나', '나')} 바꿀 학생을 선택하세요.`)
-    : !seat ? `학생을 선택 및 드래그 방식으로 ${K.pick}에 배정할 수 있습니다. 명단으로 옮기면 취소됩니다.`
-    : c.students.some(x => placeOf(c, k, x.id)) ? '학생을 선택 및 드래그 방식으로 옮길 수 있습니다.' : '아래 명단의 학생을 선택 및 드래그 방식으로 자리에 배정할 수 있습니다.';
-  return el('div', { className: 'hint' }, el('span', { className: 'say' }, s ? el('b', { textContent: full(s) }) : '', say),
+    : !seat || c.students.some(x => placeOf(c, k, x.id)) ? '' : '아래 명단의 학생을 선택하거나 드래그하여 자리에 배정할 수 있습니다.';
+  /* 기본 안내는 두 문장. 다른 안내가 나올 때도 그 높이를 비워 두어 아래가 움직이지 않게 한다. 자리 배치는 모두 앉으면 명단이 없으므로 드래그를 빼고 안내한다 */
+  const guide = (ghost, list) => el('span', { className: ghost ? 'ghost2' : '', ariaHidden: ghost ? 'true' : null }, ...[`학생을 선택하거나 드래그하여 ${K.pick}에 배정할 수 있습니다.`,
+    `배정된 학생을 선택하여 '배정 취소'를 ${list ? `누르거나, ${seat ? '아래' : '우측'}의 학생 명단으로 드래그하여 옮기면` : '누르면'} 배정이 취소됩니다.`].map(x => el('span', { className: 'dash', textContent: '- ' + x })));
+  const list = !seat || unplaced(c, k).length > 0;
+  return el('div', { className: 'hint' }, el('span', { className: seat ? 'say duo low' : 'say duo' }, say || !list ? guide(true, true) : '', say ? el('span', {}, s ? el('b', { textContent: full(s) }) : '', say) : guide(false, list)),
     seat && !banning ? keyed(btn(fixing ? '고정 마치기' : '자리 고정하기', () => { fixing = !fixing; banning = false; sel = ''; render(); }, fixing ? 'on' : ''), 'fixing') : '',
     seat && banning ? keyed(btn('금지 모두 풀기', () => actBack('seat', '금지한 자리를 모두 풀었습니다.', x => { x.seat.off = []; }), '', { disabled: !offOf(c).length }), 'unban') : '',
     seat ? keyed(btn(banning ? '금지 마치기' : '배정 금지하기', () => { banning = !banning; fixing = false; sel = ''; render(); }, banning ? 'on' : ''), 'banning') : '');
