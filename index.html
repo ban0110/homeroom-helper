@@ -279,7 +279,7 @@ main.start{grid-template-columns:minmax(0,1fr)}
   <nav aria-label="기능">
     <button data-tab="base">기본 자료</button>
     <button data-tab="seat">자리 배치</button>
-    <button data-tab="clean">청소 배치표</button>
+    <button data-tab="clean">청소 배치</button>
     <button data-tab="role">1인 1역할</button>
     <button data-tab="draw">번호 뽑기</button>
   </nav>
@@ -340,7 +340,7 @@ main.start{grid-template-columns:minmax(0,1fr)}
     </form>
     <p class="err" id="stErr" role="alert"></p>
     <div id="list"></div>
-    <div id="goNext"><p>명렬표를 다 넣었으면</p><button data-go="seat">자리 배치</button><button data-go="clean">청소 배치표</button><button data-go="role">1인 1역할</button></div>
+    <div id="goNext"><p>명렬표를 다 넣었으면</p><button data-go="seat">자리 배치</button><button data-go="clean">청소 배치</button><button data-go="role">1인 1역할</button></div>
   </section>
   <section id="none" class="empty">
     <h2>먼저 학급을 만들어 주세요</h2>
@@ -1132,7 +1132,7 @@ function driveHow() {
 /* ───────── 네 기능의 자료 ───────── */
 const KIND = {
   seat: { tab: '자리 배치', title: '자리표', pick: '자리', done: '자리를 정함' },
-  clean: { tab: '청소 배치표', title: '청소 배치표', pick: '구역', desc: '청소 내용', done: '구역을 정함' },
+  clean: { tab: '청소 배치', title: '청소 배치', pick: '구역', desc: '청소 내용', done: '구역을 정함' },
   role: { tab: '1인 1역할', title: '1인 1역할', pick: '역할', desc: '역할 내용', done: '역할을 정함' }
 };
 const BOARDS = ['seat', 'clean', 'role'];
@@ -1237,7 +1237,7 @@ function shuffle(list) {
 /* 금지한 자리 때문에 남은 학생이 앉을 곳이 없을 때 */
 const noSeat = (c, k) => k === 'seat' && unplaced(c, k).length && !freeSeats(c).length ? '남은 자리가 없습니다. 금지한 자리를 풀면 앉힐 수 있습니다.' : '';
 /* 자동으로 앉힐 자리 n개. way 쪽 세로줄의 맨 앞에서 뒤로, 다음 줄로 가는 차례로 돌려준다.
-   혼자 앉기는 마지막 세로줄의 맨 뒤부터 비운다. 한 줄이 통째로 빌 만큼 남거나 짝 앉기면 맨 뒷줄을 비운다 */
+   혼자 앉기는 마지막 세로줄의 맨 뒤부터 비운다. 한 줄이 통째로 빌 만큼 남거나 짝과 앉기면 맨 뒷줄을 비운다 */
 function seatsToFill(c, way, n) {
   const side = (way === 'door') === (c.seat.door === 'right') ? -1 : 1, rows = seatRows(c);
   const byLine = (a, b) => side * (a[1] - b[1]) || a[0] - b[0], byRow = (a, b) => a[0] - b[0] || side * (a[1] - b[1]);
@@ -1663,7 +1663,7 @@ function work(c, k, tools, ...inner) {
 }
 const clearBtn = (c, k) => c.students.some(s => placeOf(c, k, s.id) && !(k === 'seat' && isFixed(c, s.id))) ? keyed(btn('모두 비우기', () => clearAll(k), 'end'), 'clear') : '';
 
-/* ───────── 끌어다 놓기(청소 배치표, 1인 1역할, 자리 배치) ─────────
+/* ───────── 끌어다 놓기(청소 배치, 1인 1역할, 자리 배치) ─────────
    data-drag=학생 id를 data-drop=구역·역할 id나 자리 위에 놓는다(빈 값은 학생 명단 = 배정 취소).
    손가락은 옆으로 밀거나 잠깐 누르고 있으면 끌리고, 바로 위아래로 밀면 화면이 굴러간다 */
 let drag = null, skipClick = false;
@@ -1831,7 +1831,7 @@ function seatPage(c) {
   const { pair, cols } = c.seat;
   const top = el('div', { className: 'steps' },
     box('1. 교실 모양', row(
-      choice('앉기', pair ? 'p' : 's', [['s', '혼자 앉기'], ['p', '짝 앉기']], v => setSeats(v === 'p', cols), 'pair'),
+      choice('앉기', pair ? 'p' : 's', [['s', '혼자 앉기'], ['p', '짝과 앉기']], v => setSeats(v === 'p', cols), 'pair'),
       select('줄 수', cols, Array.from({ length: 10 }, (_, i) => i + 1).filter(n => !pair || n % 2 === 0).map(n => [n, n + '줄']), v => setSeats(pair, Number(v)), 'cols'),
       choice('출입문 (학생이 교탁을 볼 때)', c.seat.door, [['left', '왼쪽'], ['right', '오른쪽']], v => act(x => { x.seat.door = v; }), 'door'))),
     methodBox(c, 'seat'));
@@ -1840,7 +1840,7 @@ function seatPage(c) {
   const tools = row(view, ...showOpts(), clearBtn(c, 'seat'));
   const v = seatView(c), who = Object.fromEntries(Object.entries(c.seat.at).map(([id, p]) => [p, id])), now = curPick(c, 'seat'), free = id => fixing && isFixed(c, id);
   const grid = el('div', { className: 'grid' });
-  /* 줄 사이를 띄우고, 짝 앉기에서는 짝끼리만 붙인다 */
+  /* 줄 사이를 띄우고, 짝과 앉기에서는 짝끼리만 붙인다 */
   const aisle = Math.min(4, 16 / Math.max(1, pair ? cols / 2 - 1 : cols - 1)).toFixed(2) + 'cqw ';
   grid.style.gridTemplateColumns = v.cols.map((_, i) => (!i ? '' : pair && i % 2 ? '2px ' : aisle) + 'minmax(0,1fr)').join(' ');
   grid.style.setProperty('--fs', `clamp(14px, ${(84 / cols / 4).toFixed(2)}cqw, 30px)`);
@@ -1882,7 +1882,7 @@ function seatPage(c) {
     c.seat.fixed.length ? el('p', { className: 'note', textContent: `노란 칸은 고정한 자리입니다(${c.seat.fixed.length}명).` }) : '', leftBox(c, 'seat'))];
 }
 
-/* ───────── 청소 배치표, 1인 1역할 ───────── */
+/* ───────── 청소 배치, 1인 1역할 ───────── */
 function boardPage(c, k) {
   const K = KIND[k];
   if (!step[k]) step[k] = blocked(c, k) ? 'set' : 'do';
