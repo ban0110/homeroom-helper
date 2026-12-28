@@ -84,7 +84,9 @@ dialog .bar+.bar{margin-top:14px}
 .work.with{grid-template-columns:minmax(0,1fr) clamp(320px,30vw,460px)}
 .res h2{font-size:26px;text-align:center}
 .on{background:var(--mainbg);border-color:var(--main);color:var(--main);font-weight:700}
-.hint{min-height:44px;display:flex;flex-wrap:wrap;gap:8px;align-items:center;color:var(--ink);margin:0 0 12px;background:var(--soft);border-radius:8px;padding:6px 12px}
+.inline{display:flex;align-items:center;gap:10px}
+.inline .cap{margin:0}
+.hint{min-height:44px;display:flex;flex-wrap:wrap;gap:8px;align-items:center;color:var(--ink);margin:0 0 12px;background:var(--soft);border-radius:8px;padding:3px 12px}
 .seats{container-type:inline-size;margin:0 auto}
 .grid{display:grid;gap:8px 0}
 .seat{min-width:0;min-height:72px;padding:4px 0;line-height:1.25;font-size:var(--fs);font-weight:700;overflow-wrap:anywhere;display:flex;flex-direction:column;align-items:center;justify-content:center}
@@ -180,9 +182,12 @@ main.start{grid-template-columns:minmax(0,1fr)}
 .foot{position:sticky;bottom:0;z-index:2;background:#fff;border-top:1.5px solid var(--line);padding-top:8px;margin-top:8px}
 .set>.item,.set>.item input{scroll-margin-bottom:170px}
 .fin{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;justify-content:space-between;margin-top:4px;padding:8px 0 4px}
-.steps{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.6fr);gap:16px}
+.steps{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.3fr);gap:16px}
+.step{padding:12px 18px}
 .step .note{margin:10px 0 0}
+.step .bar .note{margin:0;flex:1 1 240px;align-self:end;padding-bottom:10px}
 .tabs{display:flex;flex-wrap:wrap;border-bottom:1.5px solid var(--line);margin-bottom:12px}
+.tabs h2{margin:0 14px 0 0;align-self:center}
 .tabs button{border:0;border-bottom:4px solid transparent;border-radius:0;background:none;padding:6px 16px;color:var(--sub)}
 @media(hover:hover){.tabs button:hover{background:var(--soft)}}
 .tabs button[aria-pressed=true]{border-bottom-color:var(--main);color:var(--main);font-weight:700}
@@ -500,6 +505,7 @@ function save() {
     localStorage.setItem(KEY, text);
     localStorage.setItem(KEY + '-사본', text);
     warn('');
+    markEdit();
     soon();
     return true;
   } catch (e) {
@@ -912,6 +918,13 @@ function sign(text) {
   return (b >>> 0).toString(36) + (a >>> 0).toString(36) + text.length;
 }
 const changed = () => { const l = getLink(); return !!l && l.hash !== sign(pack()); };
+/* 이 기기에서 마지막으로 고친 시각(쓸 자료를 고를 때 보인다). 내용이 그대로면 시각도 그대로 두고, 시각을 모르면 0 */
+const EDIT = 'damim-edit';
+const getEdit = () => { try { return JSON.parse(localStorage.getItem(EDIT)) || {}; } catch (e) { return {}; } };
+function markEdit(at = Date.now()) {
+  const hash = sign(pack());
+  if (getEdit().hash !== hash) try { localStorage.setItem(EDIT, JSON.stringify({ hash, at })); } catch (e) { /* 시각만 보이지 않는다 */ }
+}
 /* 이 기기의 자료를 잃었으면 빈 자료를 올리지 않고 드라이브의 것을 가져온다 */
 const driveFirst = () => patchLink({ rev: 0, hash: sign(pack()), sent: [] });
 
@@ -996,6 +1009,7 @@ async function settle(r) {
   const next = checkDb({ ...JSON.parse(r.text), version: 1, current: db.current, opts: db.opts });
   db = next;
   sel = '';
+  markEdit(r.time || 0);
   save();
   patchLink({ rev: r.rev, hash: sign(pack()), sent: [] });
   render();
@@ -1006,11 +1020,11 @@ async function pickSide(r) {
   const list = a => asArr(a).map(c => `${clsTitle(c)} (${asArr(c.students).length}명)`).join(', ') || '학급 없음';
   let use = '', there = [];
   try { there = JSON.parse(r.text).classes; } catch (e) { /* 고른 뒤에 다시 확인한다 */ }
-  const err = el('p', { className: 'err' }), when = r.time ? ` · ${new Date(r.time).toLocaleString('ko-KR', { month: 'long', day: 'numeric', hour: 'numeric', minute: '2-digit' })} 저장` : '';
+  const err = el('p', { className: 'err' }), when = (t, word) => t ? ` · ${new Date(t).toLocaleString('ko-KR', { month: 'long', day: 'numeric', hour: 'numeric', minute: '2-digit' })} ${word}` : '';
   err.setAttribute('role', 'alert');
   const ok = await openDialog({
     title: '쓸 자료 고르기', ok: '이 자료로 맞추기', cancel: '나중에',
-    body: ['이 기기와 구글 드라이브의 내용이 다릅니다. 어느 쪽을 쓸까요?', `구글 드라이브: ${list(there)}${when}\n이 기기: ${list(db.classes)}`,
+    body: ['이 기기와 구글 드라이브의 내용이 다릅니다. 어느 쪽을 쓸까요?', `구글 드라이브: ${list(there)}${when(r.time, '저장')}\n이 기기: ${list(db.classes)}${when(getEdit().at, '고침')}`,
       choice('쓸 자료', '', [['drive', '구글 드라이브'], ['here', '이 기기']], v => { use = v; err.textContent = ''; }, 'side'), err,
       el('p', { className: 'note', textContent: '고르지 않은 쪽의 내용은 사라집니다. 이 기기의 내용을 남기려면 먼저 파일로 내보내세요.' }), btn('이 기기의 자료 파일로 내보내기', exportData)],
     onOk() { if (!use) err.textContent = '쓸 자료를 골라 주세요.'; return !!use; }
@@ -1360,12 +1374,12 @@ const outBtn = (k, cls) => keyed(btn('인쇄·저장', () => output(k), cls), 'o
 function methodBox(c, k) {
   const now = methodOf(c, k), seat = k === 'seat';
   const list = [['random', '무작위'], ...(seat ? [['order', '번호순']] : []), ['pick', '학생이 직접 선택']];
-  const tabs = el('div', { className: 'tabs' }, ...list.map(([v, t]) => {
+  const tabs = el('div', { className: 'tabs' }, el('h2', { textContent: seat ? '2. 배치 방법' : '2. 배정 방법' }), ...list.map(([v, t]) => {
     const b = keyed(btn(t, () => { method[k] = v; sel = ''; fixing = banning = false; render(); }), 'm-' + v);
     b.setAttribute('aria-pressed', v === now);
     return b;
   }));
-  return box(seat ? '2. 배치 방법' : '2. 배정 방법', tabs, ...methodBody(c, k, now));
+  return el('section', { className: 'step' }, tabs, ...methodBody(c, k, now));
 }
 /* 일부만 뽑을 때 적는 후보 번호 칸 */
 function onlyField(text, has, set, lock) {
@@ -1384,8 +1398,8 @@ function methodBody(c, k, now) {
   const note = t => el('p', { className: 'note', textContent: t });
   if (stop) return [note(stop)];
   const left = unplaced(c, k).length, movable = c.students.some(s => placeOf(c, k, s.id) && !(seat && isFixed(c, s.id)));
-  if (now === 'pick' && left) return [row(onlyField(c.draw[k].only, c.students.map(s => s.no), v => act(x => { x.draw[k].only = v; }), c.draw[k].queue.length)),
-    note(c.draw[k].queue.length ? '뽑아 둔 순서가 끝나면 후보 번호를 바꿀 수 있습니다.' : `번호를 뽑으면 그 학생이 ${josa(KIND[k].pick, '을', '를')} 고릅니다.`)];
+  if (now === 'pick' && left) return [row(onlyField(c.draw[k].only, c.students.map(s => s.no), v => act(x => { x.draw[k].only = v; }), c.draw[k].queue.length),
+    note(c.draw[k].queue.length ? '뽑아 둔 순서가 끝나면 후보 번호를 바꿀 수 있습니다.' : `번호를 뽑으면 그 학생이 ${josa(KIND[k].pick, '을', '를')} 고릅니다.`))];
   if (now === 'pick') return [note(`모두 ${word}되어 있습니다. 학생이 새로 고르게 하려면 [모두 비우기]를 먼저 누르세요.`)];
   if (!left && !movable) return [note('모든 학생의 자리가 고정되어 있습니다.')];
   const run = fn => () => { sel = ''; fixing = banning = false; if (movable) actBack(k, `${josa(word, '을', '를')} 바꿨습니다.`, fn); else act(fn); };
@@ -1394,7 +1408,7 @@ function methodBody(c, k, now) {
     keyed(btn('번호순으로 배치', async () => {
       if (movable && !await openDialog({ title: '번호순 배치', body: '고정한 자리만 두고 지금 배치를 번호순으로 바꿀까요?', ok: '바꾸기' })) return;
       run(x => orderFill(x, orderWay))();
-    }, 'main'), 'order')), note(ORDER[orderWay])];
+    }, 'main'), 'order'), note(ORDER[orderWay]))];
   return [row(
     left && !noSeat(c, k) ? keyed(btn(movable ? `남은 학생 ${left}명 ${word}` : `무작위로 ${word}`, run(x => randomFill(x, k)), 'main'), 'rand') : '',
     movable ? keyed(btn('전체 다시 섞기', async () => {
@@ -1767,7 +1781,9 @@ function seatPage(c) {
       select('줄 수', cols, Array.from({ length: 10 }, (_, i) => i + 1).filter(n => !pair || n % 2 === 0).map(n => [n, n + '줄']), v => setSeats(pair, Number(v)), 'cols'),
       choice('출입문 (학생이 교탁을 볼 때)', c.seat.door, [['left', '왼쪽'], ['right', '오른쪽']], v => act(x => { x.seat.door = v; }), 'door'))),
     methodBox(c, 'seat'));
-  const tools = row(choice('보는 방향', db.opts.view, [['desk', '교탁 기준'], ['student', '학생 기준']], v => { db.opts.view = v; save(); render(); }, 'view'), ...showOpts(), clearBtn(c, 'seat'));
+  const view = choice('보는 방향', db.opts.view, [['desk', '교탁 기준'], ['student', '학생 기준']], v => { db.opts.view = v; save(); render(); }, 'view');
+  view.className = 'inline';
+  const tools = row(view, ...showOpts(), clearBtn(c, 'seat'));
   const v = seatView(c), who = Object.fromEntries(Object.entries(c.seat.at).map(([id, p]) => [p, id])), now = curPick(c, 'seat'), free = id => fixing && isFixed(c, id);
   const grid = el('div', { className: 'grid' });
   /* 줄 사이를 띄우고, 짝 앉기에서는 짝끼리만 붙인다 */
@@ -2256,6 +2272,7 @@ addEventListener('online', () => sync());
 
 db = emptyDb();
 load();
+if (!getEdit().hash) markEdit(0);
 backView();
 render();
 sync();
