@@ -1985,7 +1985,7 @@ function soloPage(c) {
     const has = freeNos(db.free), old = readNos(soloWay === 'lot' ? lot.only : was.only), none = old ? old.nos.filter(n => !has.includes(n)) : [];
     if (none.length) toast(none.length === old.nos.length ? '후보가 모두 없는 번호여서 후보 번호를 비웠습니다.' : `후보에서 없는 번호를 뺐습니다: ${none.join(', ')}`);
   });
-  const bar = row(choice('뽑기 방법', soloWay, [['no', '번호 뽑기'], ['lot', '제비뽑기']], v => { soloWay = v; render(); }, 'way'), choice('뽑을 대상', free ? 'f' : 'r', [...(c ? [['r', '명렬표']] : []), ['f', '직접 입력']], v => done(() => { db.free.on = v === 'f'; }), 'src'));
+  const bar = row(choice('뽑기 방법', soloWay, [['no', '번호 뽑기'], ['lot', '제비뽑기']], v => { soloWay = v; render(); }, 'way'), choice('뽑을 대상', free ? 'f' : 'r', [...(c ? [['r', c.cls + ' 전체']] : []), ['f', '직접 입력']], v => done(() => { db.free.on = v === 'f'; }), 'src'));
   if (free) {
     const n = keyed(el('input', { type: 'number', inputMode: 'numeric', value: db.free.count }), 'fn');
     const g = keyed(el('input', { value: db.free.gone, placeholder: '예: 3, 17', autocomplete: 'off', maxLength: 200 }), 'fg');
