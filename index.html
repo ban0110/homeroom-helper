@@ -26,6 +26,25 @@ nav{display:flex;flex-wrap:wrap;gap:6px}
 #drv.bad,#drvSay.bad{color:var(--bad);font-weight:700}
 #drv.bad{border-color:var(--bad)}
 .how{margin:0;padding-left:24px;display:grid;gap:8px}
+.how>li+li{border-top:1px solid var(--line);padding-top:10px}
+.pair{display:grid;grid-template-columns:minmax(0,1fr) 350px;gap:8px 20px;align-items:start}
+.pair .main{margin-top:8px}
+.care{background:#fff3cd;border-radius:8px;padding:8px 12px}
+.shot{border:1.5px solid var(--line);border-radius:8px;background:#fff;padding:10px 12px;display:grid;gap:7px;justify-items:start;font-size:14px;line-height:22px;cursor:default;user-select:none;-webkit-user-select:none}
+.shot span{padding:1px 8px;border-radius:5px}
+.shot .ln{display:flex;gap:7px;align-items:flex-start;width:100%;padding:0}
+.shot .bx{border:1px solid var(--line)}
+.shot .full{width:100%}
+.shot .pop{display:grid;gap:5px;padding:6px;border:1px solid var(--line);box-shadow:0 2px 8px rgba(20,30,40,.2)}
+.shot .mid{margin-left:104px}
+.shot .end{margin-left:auto;justify-self:end}
+.shot .blue{background:#0b57d0;color:#fff}
+.shot .hit{outline:2.5px solid #c2410c;font-weight:700}
+.shot .tip{color:var(--sub);padding:0}
+.shot .head6{font-weight:700;padding:0}
+.shot .code{width:100%;background:var(--soft);font-family:Consolas,monospace;white-space:pre-wrap}
+.fix{margin-top:14px;border-top:1.5px solid var(--line);padding-top:14px}
+@media(max-width:700px){.pair{grid-template-columns:minmax(0,1fr)}}
 nav button[aria-current]{background:var(--mainbg);border-color:var(--main);color:var(--main);font-weight:700}
 main{max-width:1400px;margin:0 auto;padding:20px;display:grid;grid-template-columns:340px minmax(0,1fr);gap:20px;align-items:start}
 section{background:#fff;border:1.5px solid var(--line);border-radius:12px;padding:18px}
@@ -298,7 +317,7 @@ main.start{grid-template-columns:minmax(0,1fr)}
         <button id="drvCopy">다른 기기용 주소 복사</button>
         <button id="drvEnd">연결 끊기</button>
       </div>
-      <p class="note">연결 주소를 아는 사람은 학생 자료를 볼 수 있으니 남에게 보이지 않게 하세요.</p>
+      <p class="note">학생 정보 보호를 위해 연결 주소는 타인에게 노출하지 마세요.</p>
     </section>
   </div>
 
@@ -1064,18 +1083,43 @@ function driveHow() {
     done.replaceChildren('아래 내용을 모두 복사하세요.', box);
     box.select();
   }, 'main');
-  const li = (...a) => el('li', {}, ...a);
+  /* 단계마다 설명 옆에 구글 화면을 본뜬 예시 그림을 둔다. 주황 테두리가 누를 곳 */
+  const s = (c, ...k) => el('span', { className: c }, ...k), ln = (...k) => s('ln', ...k);
+  const step = (text, name, ...pic) => {
+    const shot = el('div', { className: 'shot' }, ...pic);
+    shot.setAttribute('role', 'img');
+    shot.setAttribute('aria-label', name + ' 예시 그림');
+    return el('li', {}, el('div', { className: 'pair' }, el('div', {}, ...[].concat(text)), shot));
+  };
+  const help = (q, a) => el('p', {}, el('b', { textContent: q }), '\n' + a);
   openDialog({
     title: '연결 주소 만드는 방법', ok: '닫기', cancel: '', wide: true, okCls: '',
-    body: ['컴퓨터에서 처음 한 번만 하면 됩니다. 다른 기기에서는 만든 주소만 붙여 넣으세요.', el('ol', { className: 'how' },
-      li('구글 드라이브에서 [신규] - [Google 스프레드시트]로 새 시트를 만들고 이름을 적습니다.'),
-      li('시트 위쪽 메뉴에서 [확장 프로그램] - [Apps Script]를 누릅니다.'),
-      li('적혀 있는 내용을 모두 지우고, 아래 단추로 복사한 내용을 붙여 넣은 뒤 저장(Ctrl+S)합니다.', el('div', {}, copy), done),
-      li('오른쪽 위의 [배포] - [새 배포]를 누르고, 유형 선택(톱니바퀴)에서 [웹 앱]을 고릅니다.'),
-      li("'다음 사용자 인증 정보로 실행'은 '나', '액세스 권한이 있는 사용자'는 '모든 사용자'로 고르고 [배포]를 누릅니다. 'Google 계정이 있는 모든 사용자'가 아닙니다."),
-      li('[액세스 승인]이 나오면 누르고, 내 계정을 골라 [허용](영어 화면은 [Allow])을 누릅니다. 확인하지 않은 앱이라고 나오면 [고급]을 눌러 계속합니다. 방금 직접 붙여 넣은 내용이라 나오는 안내입니다.'),
-      li("'웹 앱' 아래의 주소(/exec로 끝남)를 복사해 [연결 주소] 칸에 붙여 넣고 [연결]을 누릅니다."))]
+    body: ['연결하지 않아도 모든 기능을 쓸 수 있습니다. 연결하면 컴퓨터와 태블릿에서 같은 자료를 볼 수 있습니다.',
+      el('p', { className: 'care', textContent: '학생 정보 보호를 위해 연결 주소는 타인에게 노출하지 마세요. 연결 주소는 각자 자기 구글 계정으로 만듭니다.' }),
+      '컴퓨터에서 처음 한 번만 하면 됩니다. 다른 기기에서는 만든 주소만 붙여 넣으세요. 그림의 주황 테두리가 누를 곳입니다.',
+      el('ol', { className: 'how' },
+        step('구글 드라이브에서 [신규] - [Google 스프레드시트]로 새 시트를 만들고 이름을 적습니다.', '새 시트 만들기',
+          s('bx hit', '+ 신규'), s('pop', s('', '새 폴더'), s('', 'Google 문서'), s('hit', 'Google 스프레드시트'))),
+        step('시트 위쪽 메뉴에서 [확장 프로그램] - [Apps Script]를 누릅니다.', '시트 메뉴',
+          ln(s('', '데이터'), s('', '도구'), s('hit', '확장 프로그램'), s('', '도움말')), s('pop mid', s('', '부가기능'), s('', '매크로'), s('hit', 'Apps Script'))),
+        step(['적혀 있는 내용을 모두 지우고, 아래 단추로 복사한 내용을 붙여 넣은 뒤 저장(Ctrl+S)합니다.', el('div', {}, copy), done], '내용 붙여 넣기',
+          ln(s('bx', 'Code.gs'), s('bx hit', '저장')), s('code', '1  function myFunction() {\n2\n3  }'), s('tip', '이 내용을 모두 지우고 붙여 넣기')),
+        step('오른쪽 위의 [배포] - [새 배포]를 누르고, 유형 선택(톱니바퀴)에서 [웹 앱]을 고릅니다.', '새 배포',
+          ln(s('end blue hit', '배포 ▾')), s('pop end', s('hit', '새 배포'), s('', '배포 관리')), ln(s('', '유형 선택'), s('bx hit', '⚙'), s('pop', s('hit', '웹 앱'), s('', '라이브러리')))),
+        step("'다음 사용자 인증 정보로 실행'은 '나', '액세스 권한이 있는 사용자'는 '모든 사용자'로 고르고 [배포]를 누릅니다. 'Google 계정이 있는 모든 사용자'가 아닙니다.", '배포 설정',
+          s('tip', '다음 사용자 인증 정보로 실행'), s('bx full', '나 ▾'), s('tip', '액세스 권한이 있는 사용자'), s('bx full hit', '모든 사용자 ▾'), ln(s('end', '취소'), s('blue hit', '배포'))),
+        step('[액세스 승인]이 나오면 누르고, 내 계정을 골라 [허용](영어 화면은 [Allow])을 누릅니다. 확인하지 않은 앱이라고 나오면 [고급]을 누르고, 그 아래에 나오는 이동 글자를 눌러 계속합니다. 방금 직접 붙여 넣은 내용이라 나오는 안내입니다.', '확인하지 않은 앱 안내',
+          s('head6', 'Google에서 확인하지 않은 앱'), ln(s('hit', '고급'), s('end blue', '안전한 환경으로 돌아가기')), s('hit', '제목 없는 프로젝트(으)로 이동(안전하지 않음)')),
+        step("'웹 앱' 아래의 주소(/exec로 끝남)를 복사해 [연결 주소] 칸에 붙여 넣고 [연결]을 누릅니다.", '연결 주소 복사',
+          s('head6', '웹 앱'), s('bx full', 'https://script.google.com/.../exec'), s('hit', '복사'))),
+      el('div', { className: 'fix' }, el('h2', { textContent: '잘 안 될 때' }),
+        help("'모든 사용자'를 고를 수 없을 때", '학교 계정이면 학교에서 막아 두었을 수 있습니다. 학교의 구글 계정 담당자에게 물어보세요.'),
+        help("'연결하지 못했습니다'라고 나올 때", "주소가 /exec로 끝나는지 봅니다. 맞으면 Apps Script의 [배포] - [배포 관리]에서 연필 단추를 누르고, 액세스 권한을 '모든 사용자'로 바꿔 다시 배포합니다."),
+        help('Apps Script 화면이 열리지 않을 때', '구글 계정을 여러 개 로그인해 두면 생길 수 있습니다. 시크릿 창에서 시트를 만든 계정만 로그인해 다시 해 보세요.'),
+        help('주소를 다시 보고 싶을 때', '시트에서 [확장 프로그램] - [Apps Script]를 열고 [배포] - [배포 관리]를 누릅니다.'))]
   });
+  /* 창이 열리면서 가운데의 복사 단추로 내려가지 않고 처음부터 보이게 한다 */
+  done.closest('dialog').scrollTop = 0;
 }
 
 /* ───────── 네 기능의 자료 ───────── */
@@ -1497,7 +1541,7 @@ function hintBar(c, k) {
     : fixing ? (s ? '학생을 앉힐 자리를 누르세요.' : unplaced(c, k).length ? '앉은 학생을 누르면 고정됩니다. 자리가 없는 학생은 아래 명단에서 끌어다 놓으세요.' : '고정할 학생을 누르세요. 다시 누르면 풀립니다.')
     : s ? (seat ? '옮길 자리나 바꿀 학생을 누르세요.' : `옮길 ${josa(K.pick, '이나', '나')} 바꿀 학생을 누르세요.`)
     : !seat ? `학생을 ${K.pick === '역할' ? '역할로' : '구역으로'} 끌어다 놓으세요. 명단으로 끌어 오면 배정이 취소됩니다.`
-    : c.students.some(x => placeOf(c, k, x.id)) ? '학생을 끌거나 눌러서 옮길 수 있습니다.' : '아래 명단의 학생을 자리로 끌어다 놓으세요.';
+    : c.students.some(x => placeOf(c, k, x.id)) ? '학생을 선택 및 드래그 방식으로 옮길 수 있습니다.' : '아래 명단의 학생을 자리로 끌어다 놓으세요.';
   return el('div', { className: 'hint' }, el('span', { className: 'say' }, s ? el('b', { textContent: full(s) }) : '', say),
     seat && !banning ? keyed(btn(fixing ? '고정 마치기' : '자리 고정하기', () => { fixing = !fixing; banning = false; sel = ''; render(); }, fixing ? 'on' : ''), 'fixing') : '',
     seat && banning ? keyed(btn('금지 모두 풀기', () => actBack('seat', '금지한 자리를 모두 풀었습니다.', x => { x.seat.off = []; }), '', { disabled: !offOf(c).length }), 'unban') : '',
