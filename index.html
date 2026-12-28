@@ -296,6 +296,8 @@ const tell = (title, msg) => openDialog({ title, body: msg, cancel: '' });
 const emptyDb = () => ({ version: 1, current: '', opts: fixOpts(), free: fixFree(), classes: [] });
 let db;
 const cur = () => db.classes.find(c => c.id === db.current) || null;
+/* 확인 창이 떠 있는 동안 다른 창에서 저장하면 자료가 새로 읽히므로, 창을 닫은 뒤에는 같은 학급을 다시 찾는다. 없으면 null */
+const again = c => db.classes.find(x => x.id === c.id) || null;
 const clsTitle = c => `${c.year}학년도 ${c.cls}`;
 const sameCls = (a, b) => a.year === b.year && a.cls === b.cls;
 const sortSt = list => list.sort((a, b) => a.no - b.no);
@@ -363,7 +365,13 @@ function save() {
 /* 칸에 적고 바로 단추를 누르면, 칸의 change가 단추를 누르는 도중에 온다. 그때 다시 그리면 누른 것이 사라지므로 뗀 뒤에 그린다 */
 let held = false, late = false;
 addEventListener('mousedown', () => { held = true; }, true);
-addEventListener('mouseup', () => { held = false; if (late) setTimeout(render); }, true);
+addEventListener('mouseup', () => { held = false; if (late) setTimeout(() => refocus(render)); }, true);
+/* 다시 그려도 옮겨 간 칸을 그대로 둔다 */
+function refocus(draw) {
+  const k = document.activeElement?.dataset?.k;
+  draw();
+  if (k) document.querySelector(`[data-k="${k}"]`)?.focus();
+}
 function render() {
   if (held) { late = true; return; }
   late = false;
@@ -403,12 +411,8 @@ function renderList() {
       s.no = n;
       sortSt(c.students);
       save();
-      /* 순서가 바뀌므로 다시 그리되, 옮겨 간 칸을 그대로 둔다 */
-      setTimeout(() => {
-        const k = document.activeElement?.dataset?.k;
-        renderList();
-        if (k) document.querySelector(`[data-k="${k}"]`)?.focus();
-      });
+      /* 순서가 바뀌므로 다시 그린다. 단추를 누르는 중이면 뗀 뒤에 */
+      setTimeout(() => { if (held) late = true; else refocus(renderList); });
     };
     name.onchange = () => {
       const v = cleanText(name.value);
@@ -419,9 +423,10 @@ function renderList() {
     const del = el('button', { textContent: '삭제', ariaLabel: `${s.no}번 ${s.name} 삭제` });
     del.onclick = async () => {
       if (!await openDialog({ title: '학생 삭제', body: `${s.no}번 ${s.name} 학생을 명렬표에서 뺄까요?` + (BOARDS.some(k => placeOf(c, k, s.id)) ? '\n이 학생의 자리·구역·역할도 비웁니다.' : ''), ok: '삭제' })) return;
-      c.students = c.students.filter(x => x.id !== s.id);
+      const now = again(c);
+      if (now) now.students = now.students.filter(x => x.id !== s.id);
       save();
-      renderList();
+      render();
     };
     return el('div', { className: 'st' }, no, name, del);
   }));
@@ -443,13 +448,16 @@ function editCls() {
   const c = cur();
   const v = { year: Number($('year').value), cls: cleanText($('cls').value) };
   const msg = clsProblem(v, c.id);
-  if (!msg) { Object.assign(c, v); save(); }
+  /* 잘못 적었으면 다시 그리지 않고 칸만 되돌린다. 다시 그리면 안내 글이 지워진다 */
+  if (msg) { $('year').value = c.year; $('cls').value = c.cls; $('clsErr').textContent = msg; return; }
+  Object.assign(c, v);
+  save();
   render();
-  $('clsErr').textContent = msg;
 }
+/* 오늘의 학년도. 1, 2월은 지난해 */
+const thisYear = () => { const d = new Date(); return d.getFullYear() - (d.getMonth() < 2 ? 1 : 0); };
 async function makeCls() {
-  const now = new Date(), m = now.getMonth() + 1;
-  const year = el('input', { type: 'number', inputMode: 'numeric', value: now.getFullYear() - (m < 3 ? 1 : 0) });
+  const year = el('input', { type: 'number', inputMode: 'numeric', value: thisYear() });
   const cls = el('input', { maxLength: 12, placeholder: '예: 3-1', autocomplete: 'off' });
   const from = el('select', {}, el('option', { value: '', textContent: '가져오지 않음' }),
     ...db.classes.filter(k => k.students.length).map(k => el('option', { value: k.id, textContent: `${clsTitle(k)} (${k.students.length}명)` })));
@@ -480,7 +488,7 @@ async function makeCls() {
 /* 가상 학생 30명(세 글자 28명, 네 글자 2명)이 든 '연습' 학급. 실제 학급과 따로 두며, 이미 있으면 그것을 연다. 결번(7번)도 하나 있다 */
 const DEMO = '강가온 고나래 구다솜 권라온 김마루 나바다 남새별 노아라 류하람 문하늘 민가람 박노을 배다온 서라미 성미르 손보람 송샛별 신아름 안자람 양초롱 오한결 우한별 유해솔 윤도담 이은솔 임이든 장슬기 정윤슬 남궁너울 선우푸름'.split(' ');
 function openDemo() {
-  const year = cur() ? cur().year : new Date().getFullYear();
+  const year = cur() ? cur().year : thisYear();
   let c = db.classes.find(k => k.cls === '연습');
   if (!c) {
     c = { id: newId(), year, cls: '연습', students: DEMO.map((name, i) => ({ id: newId(), no: i < 6 ? i + 1 : i + 2, name })) };
@@ -677,8 +685,10 @@ async function importXlsx(file) {
   if (sheets.length > 1) body.unshift(el('label', {}, '시트', sheet));
   const ok = await openDialog({ title: '엑셀 명렬표 불러오기', body, ok: '불러오기', onOk: () => err.textContent ? false : true });
   if (!ok) return;
-  c.students = mergeStudents(c.students, found.list).list;
-  if (save()) toast(`${c.students.length}명을 불러왔습니다.`);
+  const now = again(c);
+  if (!now) { toast('다른 창에서 지운 학급이라 불러오지 않았습니다.'); return; }
+  now.students = mergeStudents(now.students, found.list).list;
+  if (save()) toast(`${now.students.length}명을 불러왔습니다.`);
   render();
 }
 
@@ -1296,10 +1306,10 @@ function drawPanel(c, k) {
 
 /* ───────── 자리 배치 ───────── */
 async function setSeats(pair, cols) {
-  const c = cur();
+  let c = cur();
   if (pair && cols % 2) cols++;
   if (cols !== c.seat.cols && Object.keys(c.seat.at).length) {
-    if (!await openDialog({ title: '줄 수 바꾸기', body: `줄 수를 ${cols}줄로 바꾸면 고정한 자리까지 모두 비웁니다. 바꿀까요?`, ok: '바꾸기' })) { render(); return; }
+    if (!await openDialog({ title: '줄 수 바꾸기', body: `줄 수를 ${cols}줄로 바꾸면 고정한 자리까지 모두 비웁니다. 바꿀까요?`, ok: '바꾸기' }) || !(c = again(c))) { render(); return; }
     c.seat.at = {};
   }
   Object.assign(c.seat, { pair, cols });
@@ -1486,7 +1496,7 @@ function soloPage(c) {
     keyed(btn(`나머지 ${rest.length}명 이어서 뽑기`, () => { soloData(c).d.only = ''; draw(false); }, 'main'), 'more'));
   else if (all.length) run.append(el('p', { className: 'note', textContent: '모두 뽑았습니다. 새로 뽑으려면 [뽑기 기록 초기화]를 누르세요.' }));
   if (d.order.length) tools.append(
-    keyed(btn('뽑기 기록 초기화', async () => { if (await openDialog({ title: '뽑기 기록 초기화', body: '단독 뽑기 기록을 지울까요?', ok: '초기화' })) done(() => { d.order = []; d.cur = free ? 0 : ''; }); }), 'reset'));
+    keyed(btn('뽑기 기록 초기화', async () => { if (await openDialog({ title: '뽑기 기록 초기화', body: '단독 뽑기 기록을 지울까요?', ok: '초기화' })) done(() => { const s = soloData(cur()); s.d.order = []; s.d.cur = s.free ? 0 : ''; }); }), 'reset'));
   const show = d.cur ? (free ? [el('div', { className: 'big', textContent: d.cur })] : bigLabel(stu(c, d.cur))) : [];
   return [el('div', { className: 'steps' }, box('대상 고르기', bar), box('뽑기', run)), el('section', { className: 'res solo' }, resHead(title, d.order.length ? outBtn('solo') : ''), tools,
     all.length ? '' : el('p', { textContent: '기본 자료에서 학생 명렬표를 먼저 입력해 주세요.' }),
