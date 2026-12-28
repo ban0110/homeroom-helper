@@ -278,8 +278,8 @@ main.start{grid-template-columns:minmax(0,1fr)}
   <h1>담임 도우미</h1>
   <nav aria-label="기능">
     <button data-tab="base">기본 자료</button>
-    <button data-tab="seat">자리 배치</button>
-    <button data-tab="clean">청소 배치</button>
+    <button data-tab="seat">자리 배정</button>
+    <button data-tab="clean">청소 배정</button>
     <button data-tab="role">1인 1역할</button>
     <button data-tab="draw">번호 뽑기</button>
   </nav>
@@ -340,7 +340,7 @@ main.start{grid-template-columns:minmax(0,1fr)}
     </form>
     <p class="err" id="stErr" role="alert"></p>
     <div id="list"></div>
-    <div id="goNext"><p>명렬표를 다 넣었으면</p><button data-go="seat">자리 배치</button><button data-go="clean">청소 배치</button><button data-go="role">1인 1역할</button></div>
+    <div id="goNext"><p>명렬표를 다 넣었으면</p><button data-go="seat">자리 배정</button><button data-go="clean">청소 배정</button><button data-go="role">1인 1역할</button></div>
   </section>
   <section id="none" class="empty">
     <h2>먼저 학급을 만들어 주세요</h2>
@@ -697,7 +697,7 @@ async function deleteCls() {
   const c = cur();
   if (!await openDialog({
     title: '학급 지우기', ok: '지우기',
-    body: [`${clsTitle(c)}의 학생 명렬표(${c.students.length}명)와 자리·청소·역할 배정, 저장한 배치, 뽑기 기록을 모두 지울까요?`, '지운 자료는 되돌릴 수 없습니다. 내보낸 자료 파일은 따로 지워야 합니다.', ...(getLink() ? ['구글 드라이브와 연결된 다른 기기에서도 지워집니다. 이 기기에서만 지우려면 먼저 [연결 끊기]를 누르세요.'] : [])]
+    body: [`${clsTitle(c)}의 학생 명렬표(${c.students.length}명)와 자리·청소·역할 배정, 저장한 배정, 뽑기 기록을 모두 지울까요?`, '지운 자료는 되돌릴 수 없습니다. 내보낸 자료 파일은 따로 지워야 합니다.', ...(getLink() ? ['구글 드라이브와 연결된 다른 기기에서도 지워집니다. 이 기기에서만 지우려면 먼저 [연결 끊기]를 누르세요.'] : [])]
   })) return;
   db.classes = db.classes.filter(k => k.id !== c.id);
   db.current = db.classes[0]?.id || '';
@@ -1131,8 +1131,8 @@ function driveHow() {
 
 /* ───────── 네 기능의 자료 ───────── */
 const KIND = {
-  seat: { tab: '자리 배치', title: '자리표', pick: '자리', done: '자리를 정함' },
-  clean: { tab: '청소 배치', title: '청소 배치', pick: '구역', desc: '청소 내용', done: '구역을 정함' },
+  seat: { tab: '자리 배정', title: '자리표', pick: '자리', done: '자리를 정함' },
+  clean: { tab: '청소 배정', title: '청소 배정', pick: '구역', desc: '청소 내용', done: '구역을 정함' },
   role: { tab: '1인 1역할', title: '1인 1역할', pick: '역할', desc: '역할 내용', done: '역할을 정함' }
 };
 const BOARDS = ['seat', 'clean', 'role'];
@@ -1188,7 +1188,7 @@ function fix(c) {
     draw[k] = { order, cur: now, queue, hold: uniq([...list(o.hold), ...order]).filter(rest), only: fitOnly(o.only, nos) };
   }
   c.draw = draw;
-  /* 저장한 배치. 안의 내용은 불러올 때 위에서 맞춘다 */
+  /* 저장한 배정. 안의 내용은 불러올 때 위에서 맞춘다 */
   c.saved = asArr(c.saved).filter(s => s && s.id && BOARDS.includes(s.k)).map(s => ({ id: String(s.id), k: s.k, at: cleanText(s.at).slice(0, 16), tag: fixTag(s.tag), data: asObj(s.data) }));
 }
 function placeOf(c, k, id) { return (k === 'seat' ? c.seat.at : c[k].to)[id] || ''; }
@@ -1425,7 +1425,7 @@ const outBtn = (k, cls) => keyed(btn('인쇄·저장', () => output(k), cls), 'o
 function methodBox(c, k) {
   const now = methodOf(c, k), seat = k === 'seat';
   const list = [['random', '무작위'], ...(seat ? [['order', '번호순']] : []), ['pick', '학생이 직접 선택']];
-  const tabs = el('div', { className: 'tabs' }, el('h2', { textContent: seat ? '2. 배치 방법' : '2. 배정 방법' }), ...list.map(([v, t]) => {
+  const tabs = el('div', { className: 'tabs' }, el('h2', { textContent: '2. 배정 방법' }), ...list.map(([v, t]) => {
     const b = keyed(btn(t, () => { method[k] = v; sel = ''; fixing = banning = false; render(); }), 'm-' + v);
     b.setAttribute('aria-pressed', v === now);
     return b;
@@ -1445,7 +1445,7 @@ function onlyField(text, has, set, lock) {
   return el('label', { className: 'only' }, '후보 번호 (비워 두면 모두)', i);
 }
 function methodBody(c, k, now) {
-  const stop = blocked(c, k), seat = k === 'seat', word = seat ? '배치' : '배정';
+  const stop = blocked(c, k), seat = k === 'seat', word = '배정';
   const note = t => el('p', { className: 'note', textContent: t });
   if (stop) return [note(stop)];
   const left = unplaced(c, k).length, movable = c.students.some(s => placeOf(c, k, s.id) && !(seat && isFixed(c, s.id)));
@@ -1456,8 +1456,8 @@ function methodBody(c, k, now) {
   const run = fn => () => { sel = ''; fixing = banning = false; if (movable) actBack(k, `${josa(word, '을', '를')} 바꿨습니다.`, fn); else act(fn); };
   if (now === 'order') return [row(
     choice('앉는 순서', orderWay, [['window', '창문부터'], ['door', '앞문부터']], v => { orderWay = v; render(); }, 'way'),
-    keyed(btn('번호순으로 배치', async () => {
-      if (movable && !await openDialog({ title: '번호순 배치', body: '고정한 자리만 두고 지금 배치를 번호순으로 바꿀까요?', ok: '바꾸기' })) return;
+    keyed(btn('번호순으로 배정', async () => {
+      if (movable && !await openDialog({ title: '번호순 배정', body: '고정한 자리만 두고 지금 배정을 번호순으로 바꿀까요?', ok: '바꾸기' })) return;
       run(x => orderFill(x, orderWay))();
     }, 'main'), 'order'), note(ORDER[orderWay]))];
   return [row(
@@ -1548,7 +1548,7 @@ function hintBar(c, k) {
     : fixing ? (s ? '학생을 앉힐 자리를 선택하세요.' : unplaced(c, k).length ? '앉은 학생을 선택하면 고정됩니다. 자리가 없는 학생은 아래 \'학생 명단\'에서 자리로 드래그하세요.' : '고정할 학생을 선택하세요. 다시 선택하면 풀립니다.')
     : s ? (seat ? '옮길 자리나 바꿀 학생을 선택하세요.' : `옮길 ${josa(K.pick, '이나', '나')} 바꿀 학생을 선택하세요.`)
     : !seat || c.students.some(x => placeOf(c, k, x.id)) ? '' : "자리표 아래 '학생 명단'의 학생을 선택하거나 드래그하여 자리에 배정할 수 있습니다.";
-  /* 기본 안내는 두 문장. 다른 안내가 나올 때도 그 높이를 비워 두어 아래가 움직이지 않게 한다. 자리 배치는 모두 앉으면 명단이 없으므로 드래그를 빼고 안내한다 */
+  /* 기본 안내는 두 문장. 다른 안내가 나올 때도 그 높이를 비워 두어 아래가 움직이지 않게 한다. 자리 배정은 모두 앉으면 명단이 없으므로 드래그를 빼고 안내한다 */
   const guide = (ghost, list) => el('span', { className: ghost ? 'ghost2' : '', ariaHidden: ghost ? 'true' : null }, ...[`학생을 선택하거나 드래그하여 ${K.pick}에 배정할 수 있습니다.`,
     `배정된 학생을 선택하여 '배정 취소'를 ${list ? `누르거나, ${seat ? '자리표 아래' : '우측'}의 '학생 명단'으로 드래그하여 옮기면` : '누르면'} 배정이 취소됩니다.`].map(x => el('span', { className: 'dash', textContent: '- ' + x })));
   const list = !seat || unplaced(c, k).length > 0;
@@ -1588,7 +1588,7 @@ function leftBox(c, k) {
   return box;
 }
 const resTitle = (c, k) => `${clsTitle(c)} ${k === 'solo' ? '번호 뽑기' : KIND[k].title}`;
-/* 표기: 인쇄물 제목·파일 이름과 저장한 배치의 이름에 넣을 것. 학년도와 학급은 넣는 것이 기본이고 나머지는 고르거나 적은 것만 넣는다.
+/* 표기: 인쇄물 제목·파일 이름과 저장한 배정의 이름에 넣을 것. 학년도와 학급은 넣는 것이 기본이고 나머지는 고르거나 적은 것만 넣는다.
    stamp는 마지막에 고른 표기로, 프로그램을 닫을 때까지만 남는다 */
 const STAMPS = [['sem', '학기', [1, 2]], ['quarter', '분기', [1, 2, 3, 4]], ['month', '월', [3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 1, 2]]];
 function fixTag(v) {
@@ -1617,8 +1617,8 @@ function tagFields(c, t, free, onchange) {
   memo: el('label', { className: 'memo' }, '자유 기입', memo) };
 }
 
-/* ───────── 배치 저장하기와 불러오기 ───────── */
-const keepWord = k => k === 'seat' ? '배치' : '배정';
+/* ───────── 배정 저장하기와 불러오기 ───────── */
+const keepWord = () => '배정';
 const copyOf = v => JSON.parse(JSON.stringify(v));
 const keptOf = (c, k) => c.saved.filter(s => s.k === k);
 const keptBtn = (c, k) => keptOf(c, k).length ? keyed(btn(`저장한 ${keepWord(k)} ${keptOf(c, k).length}개`, () => keptList(k)), 'kept') : '';
@@ -1663,7 +1663,7 @@ function work(c, k, tools, ...inner) {
 }
 const clearBtn = (c, k) => c.students.some(s => placeOf(c, k, s.id) && !(k === 'seat' && isFixed(c, s.id))) ? keyed(btn('모두 비우기', () => clearAll(k), 'end'), 'clear') : '';
 
-/* ───────── 끌어다 놓기(청소 배치, 1인 1역할, 자리 배치) ─────────
+/* ───────── 끌어다 놓기(청소 배정, 1인 1역할, 자리 배정) ─────────
    data-drag=학생 id를 data-drop=구역·역할 id나 자리 위에 놓는다(빈 값은 학생 명단 = 배정 취소).
    손가락은 옆으로 밀거나 잠깐 누르고 있으면 끌리고, 바로 위아래로 밀면 화면이 굴러간다 */
 let drag = null, skipClick = false;
@@ -1708,7 +1708,7 @@ function dropTo(id, place, chip) {
     const i = k === 'seat' ? null : c[k].items.find(x => x.id === place), open = i ? inItem(c, k, place).length < i.n : freeSeats(c).includes(place);
     if (!open) toast(i ? '인원이 찼습니다.' : '이미 선택된 자리입니다.');
     else if (id === now) tapPlace(k, place);
-    /* 보류했거나 차례를 기다리는 학생은 고르는 차례를 그대로 두고 바로 배치한다 */
+    /* 보류했거나 차례를 기다리는 학생은 고르는 차례를 그대로 두고 바로 배정한다 */
     else move(x => setPlace(x, k, id, place));
     return;
   }
@@ -1801,7 +1801,7 @@ function drawPanel(c, k) {
   return box;
 }
 
-/* ───────── 자리 배치 ───────── */
+/* ───────── 자리 배정 ───────── */
 async function setSeats(pair, cols) {
   let c = cur();
   if (pair && cols % 2) cols++;
@@ -1882,7 +1882,7 @@ function seatPage(c) {
     c.seat.fixed.length ? el('p', { className: 'note', textContent: `노란 칸은 고정한 자리입니다(${c.seat.fixed.length}명).` }) : '', leftBox(c, 'seat'))];
 }
 
-/* ───────── 청소 배치, 1인 1역할 ───────── */
+/* ───────── 청소 배정, 1인 1역할 ───────── */
 function boardPage(c, k) {
   const K = KIND[k];
   if (!step[k]) step[k] = blocked(c, k) ? 'set' : 'do';
