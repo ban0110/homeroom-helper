@@ -71,6 +71,7 @@ dialog .bar+.bar{margin-top:14px}
 .kept span{flex:1 1 220px}
 .kept b{display:block;font-size:19px}
 .kept small{color:var(--sub);font-size:15px}
+.bar .win input{width:112px}
 .bar .only{flex:0 1 300px}
 .chk{display:flex;align-items:center;gap:8px;min-height:44px;min-width:0!important;color:var(--ink);font-size:17px;cursor:pointer}
 .chk input{width:22px;height:22px;min-height:0;margin:0;flex:none}
@@ -137,9 +138,16 @@ dialog .bar+.bar{margin-top:14px}
 .solo .run .note{margin:0;font-size:17px}
 .solo .count{text-align:center}
 .solo .show{text-align:center;min-height:292px;display:grid;place-content:center}
-.order{display:grid;grid-template-columns:repeat(auto-fill,minmax(232px,1fr));gap:8px;margin-top:16px}
+.order{display:grid;grid-template-columns:repeat(auto-fill,minmax(256px,1fr));gap:8px;margin-top:16px}
 .order div{border:1.5px solid var(--line);border-radius:8px;padding:8px 12px;font-size:22px;font-weight:700;overflow-wrap:anywhere}
-.order small{color:var(--sub);font-weight:400;font-size:15px;margin-right:10px}
+.order small{color:var(--main);font-weight:700;font-size:19px;margin-right:10px}
+.lots{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px;margin-top:16px}
+.lots button{display:grid;justify-items:center;gap:2px;padding:10px 8px}
+.lots span{font-size:20px;line-height:26px;white-space:nowrap}
+.lots b{font-size:30px;line-height:38px}
+.lots .hit{background:var(--main);border-color:var(--main);color:#fff}
+.lots .miss{background:var(--soft)}
+.lots .miss b{font-weight:400}
 .wide{width:min(900px,96vw)}
 .paper{background:var(--soft);border-radius:8px;padding:12px;text-align:center;margin-top:12px;max-height:52vh;overflow:auto}
 .paper img{max-width:100%;max-height:48vh;border:1px solid var(--line);margin:0 4px}
@@ -262,7 +270,6 @@ main.start{grid-template-columns:minmax(0,1fr)}
         <button id="imp">자료 파일 불러오기</button>
       </div>
       <p class="note">자료는 이 기기의 브라우저에만 저장됩니다. 인터넷 사용 기록을 지우면 함께 사라질 수 있으니, 자료 파일로 내보내 보관하세요.</p>
-      <p class="note">자료 파일에는 학생 이름이 들어 있습니다.</p>
     </section>
   </div>
 
@@ -836,9 +843,9 @@ function fix(c) {
     }
     c[k] = { items, to };
   }
-  const d = asObj(c.draw), draw = {};
+  const d = asObj(c.draw), draw = {}, nos = c.students.map(s => s.no);
   const solo = asObj(d.solo), so = list(solo.order);
-  draw.solo = { order: so, cur: so.includes(solo.cur) ? solo.cur : '', only: fixOnly(solo.only) };
+  draw.solo = { order: so, cur: so.includes(solo.cur) ? solo.cur : '', only: fitOnly(solo.only, nos), lots: fixLots(solo.lots, ids, nos) };
   for (const k of BOARDS) {
     const o = asObj(d[k]), order = list(o.order);
     const open = id => order.includes(id) && !placeOf(c, k, id);
@@ -846,7 +853,7 @@ function fix(c) {
     const queue = list(o.queue).filter(id => open(id) && id !== now);
     const rest = id => open(id) && id !== now && !queue.includes(id);
     /* 뽑혔지만 아직 고르지 않은 학생은 모두 보류로 본다 */
-    draw[k] = { order, cur: now, queue, hold: uniq([...list(o.hold), ...order]).filter(rest), only: fixOnly(o.only) };
+    draw[k] = { order, cur: now, queue, hold: uniq([...list(o.hold), ...order]).filter(rest), only: fitOnly(o.only, nos) };
   }
   c.draw = draw;
   /* 저장한 배치. 안의 내용은 불러올 때 위에서 맞춘다 */
@@ -936,6 +943,14 @@ function readNos(v) {
   return { text, nos: uniq(nos) };
 }
 const fixOnly = v => { const t = cleanText(v).slice(0, 200); return readNos(t)?.text ?? ''; };
+/* 실제로 있는 번호만 남긴다. 적힌 후보와 뽑히는 후보가 늘 같게 하려는 것 */
+function fitOnly(v, has) {
+  const r = readNos(v), nos = r ? r.nos.filter(n => has.includes(n)).sort((a, b) => a - b) : [];
+  if (!r || nos.length === r.nos.length) return fixOnly(v);
+  const out = [];
+  for (const n of nos) { const l = out[out.length - 1]; if (l && l[1] === n - 1) l[1] = n; else out.push([n, n]); }
+  return out.map(([a, b]) => a === b ? a : b === a + 1 ? a + ', ' + b : a + '-' + b).join(', ');
+}
 const onlyIn = (only, left, no) => { const r = readNos(only); return r && r.nos.length ? left.filter(x => r.nos.includes(no(x))) : left; };
 /* 아직 뽑지 않은 학생 가운데 후보만 */
 const cands = (c, k) => onlyIn(c.draw[k].only, pool(c, k), id => stu(c, id).no);
@@ -966,10 +981,19 @@ function drawCancel(c, k, id) {
   if (d.cur) d.hold.push(id); else { d.cur = id; d.hold = d.hold.filter(x => x !== id); }
 }
 
+/* 당첨 제비뽑기: 당첨 수(win), 후보(only), 제비를 받은 학생(ids), 당첨(hit), 확인한 학생(open). 받은 학생이 하나라도 없어지면 다시 뽑게 한다 */
+function fixLots(v, all, nos) {
+  const l = asObj(v), ids = uniq(asArr(l.ids)), of = a => uniq(asArr(a)).filter(x => ids.includes(x)), hit = of(l.hit);
+  const o = { win: okNo(Number(l.win)) ? Number(l.win) : 1, only: fitOnly(l.only, nos), ids: [], hit: [], open: [] };
+  if (ids.length && ids.every(x => all.includes(x)) && hit.length === o.win) Object.assign(o, { ids, hit, open: of(l.open) });
+  return o;
+}
 /* 단독 뽑기에서 인원수와 결번을 직접 입력했을 때 */
 function fixFree(v) {
-  const f = asObj(v), o = { on: f.on === true, count: okNo(Number(f.count)) ? Number(f.count) : 30, gone: cleanText(f.gone).slice(0, 200), only: fixOnly(f.only) };
+  const f = asObj(v), o = { on: f.on === true, count: okNo(Number(f.count)) ? Number(f.count) : 30, gone: cleanText(f.gone).slice(0, 200) };
   const nos = freeNos(o);
+  o.only = fitOnly(f.only, nos);
+  o.lots = fixLots(f.lots, nos, nos);
   o.order = uniq(asArr(f.order)).filter(n => nos.includes(n));
   o.cur = o.order.includes(f.cur) ? f.cur : 0;
   return o;
@@ -1084,7 +1108,7 @@ function onlyField(text, has, set, lock) {
     if (bad) { toast(bad); held = false; render(); return; }
     const none = r.nos.filter(n => !has.includes(n));
     if (none.length) toast(`없는 번호는 빼고 뽑습니다: ${none.join(', ')}`);
-    set(r.text);
+    set(fitOnly(r.text, has));
   };
   return el('label', { className: 'only' }, '후보 번호 (비워 두면 모두)', i);
 }
@@ -1195,7 +1219,8 @@ function hintBar(c, k) {
     : !seat ? `학생을 ${K.pick === '역할' ? '역할로' : '구역으로'} 끌어다 놓으세요. 명단으로 끌어 오면 배정이 취소됩니다.`
     : c.students.some(x => placeOf(c, k, x.id)) ? '학생을 끌거나 눌러서 옮길 수 있습니다.' : '아래 명단의 학생을 자리로 끌어다 놓으세요.';
   return el('div', { className: 'hint' }, el('span', { className: 'say' }, s ? el('b', { textContent: full(s) }) : '', say),
-    seat ? keyed(btn(fixing ? '고정 마치기' : '자리 고정하기', () => { fixing = !fixing; banning = false; sel = ''; render(); }, fixing ? 'on' : ''), 'fixing') : '',
+    seat && !banning ? keyed(btn(fixing ? '고정 마치기' : '자리 고정하기', () => { fixing = !fixing; banning = false; sel = ''; render(); }, fixing ? 'on' : ''), 'fixing') : '',
+    seat && banning ? keyed(btn('금지 모두 풀기', () => actBack('seat', '금지한 자리를 모두 풀었습니다.', x => { x.seat.off = []; }), '', { disabled: !offOf(c).length }), 'unban') : '',
     seat ? keyed(btn(banning ? '금지 마치기' : '배정 금지하기', () => { banning = !banning; fixing = false; sel = ''; render(); }, banning ? 'on' : ''), 'banning') : '');
 }
 /* 배정된 학생을 누르면 바로 아래에 할 일을 띄운다. 화면 밖으로 나가면 위에 띄운다 */
@@ -1625,19 +1650,58 @@ function soloData(c) {
   const rest = all.filter(x => !d.order.includes(x)), no = x => free ? x : stu(c, x).no;
   return { free, d, all, rest, no, left: onlyIn(d.only, rest, no), text: x => free ? x + '번' : label(stu(c, x)), title: free ? '번호 뽑기' : resTitle(c, 'solo') };
 }
+/* 당첨 제비뽑기. 번호 뽑기와 기록도 후보도 따로 둔다. 조건을 바꾸면 전에 뽑은 제비는 지운다 */
+function lotPage(c, bar, done) {
+  const { free, d, all, no, text } = soloData(c), l = d.lots ||= fixLots({}, all, all.map(no)), n = l.ids.length, seen = l.open.length;
+  const lots = () => soloData(c).d.lots, clear = v => done(() => Object.assign(lots(), { ids: [], hit: [], open: [] }, v));
+  const win = keyed(el('input', { type: 'number', inputMode: 'numeric', value: l.win }), 'win');
+  win.onchange = () => { if (okNo(Number(win.value))) clear({ win: Number(win.value) }); else { win.value = l.win; toast('당첨 수는 1부터 99까지의 숫자로 입력해 주세요.'); } };
+  /* 누르는 순간의 자료로 뽑는다 */
+  const deal = async () => {
+    if (lots().open.length && !await openDialog({ title: '제비 다시 뽑기', body: '지금 결과를 지우고 다시 뽑을까요?', ok: '다시 뽑기' })) return;
+    const { all, no, d } = soloData(c), ids = onlyIn(d.lots.only, all, no);
+    if (d.lots.win > ids.length) { toast(`당첨 수(${d.lots.win}명)가 후보 수(${ids.length}명)보다 많습니다.`); return; }
+    done(() => Object.assign(d.lots, { ids: [...ids], hit: shuffle(ids).slice(0, d.lots.win), open: [] }));
+  };
+  if (all.length) bar.append(el('label', { className: 'win' }, '당첨 수', win), onlyField(l.only, all.map(no), v => clear({ only: v })), keyed(btn(n ? '다시 뽑기' : '제비 만들기', once(deal), n ? '' : 'main'), 'deal'));
+  const got = l.open.filter(x => l.hit.includes(x)).length;
+  return [box('방법과 대상', bar), el('section', { className: 'res solo' }, resHead(free ? '제비뽑기' : `${clsTitle(c)} 제비뽑기`, ''), free ? '' : row(...showOpts()),
+    !all.length ? el('p', { textContent: '기본 자료에서 학생 명렬표를 먼저 입력해 주세요.' })
+      : !n ? el('p', { className: 'count', textContent: '당첨 수와 후보 번호를 입력하고 [제비 만들기]를 누르세요.' })
+      : el('div', { className: 'bar run' }, el('p', { className: 'note', textContent: seen < n ? '칸을 누르면 한 명씩 확인합니다.' : '모두 확인했습니다.' }),
+        seen < n ? keyed(btn('한꺼번에 확인', () => done(() => { lots().open = [...lots().ids]; }), 'main'), 'openAll') : ''),
+    n ? el('p', { className: 'count', textContent: `후보 ${n}명 · 당첨 ${l.win}명 · 확인 ${seen}명 · 남은 당첨 ${l.win - got}명` }) : '',
+    el('div', { className: 'lots', ariaLive: 'polite' }, ...l.ids.map(x => {
+      const open = l.open.includes(x), hit = open && l.hit.includes(x);
+      const b = keyed(btn('', () => { if (!lots().open.includes(x)) done(() => lots().open.push(x)); }, open ? hit ? 'hit' : 'miss' : ''), 'l' + x), t = text(x);
+      const who = el('span', { textContent: t });
+      if (t.length > 6) who.style.fontSize = Math.max(14, 120 / t.length) + 'px';
+      b.append(who, el('b', { textContent: open ? hit ? '당첨' : '꽝' : '?' }));
+      return b;
+    })))];
+}
+let soloWay = 'no';
 function soloPage(c) {
   const { free, d, all, rest, no, left, text, title } = soloData(c);
   /* 누르는 순간의 자료로 뽑는다(후보 칸을 고치고 바로 누를 때도 맞게) */
   const draw = every => done(() => { const { d, left } = soloData(c); if (!left.length) return; const x = every ? shuffle(left) : [left[rnd(left.length)]]; d.order.push(...x); d.cur = every ? (free ? 0 : '') : x[0]; });
   const done = fn => { fn(); save(); render(); };
-  const bar = row(choice('뽑을 대상', free ? 'f' : 'r', [...(c ? [['r', '명렬표']] : []), ['f', '직접 입력']], v => done(() => { db.free.on = v === 'f'; }), 'src'));
+  /* 인원수나 결번을 바꾸면 없어진 번호를 후보에서도 빼고 알린다. 제비는 다시 뽑는다 */
+  const setFree = v => done(() => {
+    const was = db.free, lot = was.lots || {};
+    db.free = fixFree({ ...was, ...v, lots: { ...lot, ids: [] } });
+    const has = freeNos(db.free), old = readNos(soloWay === 'lot' ? lot.only : was.only), none = old ? old.nos.filter(n => !has.includes(n)) : [];
+    if (none.length) toast(none.length === old.nos.length ? '후보가 모두 없는 번호여서 후보 번호를 비웠습니다.' : `후보에서 없는 번호를 뺐습니다: ${none.join(', ')}`);
+  });
+  const bar = row(choice('뽑기 방법', soloWay, [['no', '번호 뽑기'], ['lot', '제비뽑기']], v => { soloWay = v; render(); }, 'way'), choice('뽑을 대상', free ? 'f' : 'r', [...(c ? [['r', '명렬표']] : []), ['f', '직접 입력']], v => done(() => { db.free.on = v === 'f'; }), 'src'));
   if (free) {
     const n = keyed(el('input', { type: 'number', inputMode: 'numeric', value: db.free.count }), 'fn');
     const g = keyed(el('input', { value: db.free.gone, placeholder: '예: 3, 17', autocomplete: 'off', maxLength: 200 }), 'fg');
-    n.onchange = () => { if (okNo(Number(n.value))) done(() => { db.free = fixFree({ ...db.free, count: Number(n.value) }); }); else { n.value = db.free.count; toast('인원수는 1부터 99까지의 숫자로 입력해 주세요.'); } };
-    g.onchange = () => done(() => { db.free = fixFree({ ...db.free, gone: g.value }); });
+    n.onchange = () => { if (okNo(Number(n.value))) setFree({ count: Number(n.value) }); else { n.value = db.free.count; toast('인원수는 1부터 99까지의 숫자로 입력해 주세요.'); } };
+    g.onchange = () => setFree({ gone: g.value });
     bar.append(el('label', {}, '인원수', n), el('label', {}, '결번', g), el('span', { className: 'chk', textContent: `1번 - ${all[all.length - 1]}번, ${all.length}명` }));
   }
+  if (soloWay === 'lot') return lotPage(c, bar, done);
   if (all.length) bar.append(onlyField(d.only, all.map(no), v => done(() => { soloData(c).d.only = v; })));
   const run = el('div', { className: 'bar run' }), tools = row(...(free ? [] : showOpts()));
   if (left.length) run.append(
@@ -1649,7 +1713,7 @@ function soloPage(c) {
   if (d.order.length) tools.append(
     keyed(btn('뽑기 기록 초기화', async () => { if (await openDialog({ title: '뽑기 기록 초기화', body: '단독 뽑기 기록을 지울까요?', ok: '초기화' })) done(() => { const s = soloData(cur()); s.d.order = []; s.d.cur = s.free ? 0 : ''; }); }, 'end'), 'reset'));
   const show = d.cur ? (free ? [el('div', { className: 'big', textContent: d.cur })] : bigLabel(stu(c, d.cur))) : [];
-  return [box('1. 대상 고르기', bar), el('section', { className: 'res solo' }, resHead(title, ''), tools, run,
+  return [box('방법과 대상', bar), el('section', { className: 'res solo' }, resHead(title, ''), tools, run,
     all.length ? '' : el('p', { textContent: '기본 자료에서 학생 명렬표를 먼저 입력해 주세요.' }),
     all.length && (show.length || !d.order.length) ? el('div', { className: 'show', ariaLive: 'polite' }, ...show) : '',
     all.length ? el('p', { className: 'count', textContent: `뽑은 학생 ${d.order.length}명 · 남은 학생 ${rest.length}명` + (d.only ? ` · 남은 후보 ${left.length}명` : '') }) : '',
