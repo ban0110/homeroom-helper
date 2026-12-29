@@ -245,7 +245,7 @@ main.start{grid-template-columns:minmax(0,1fr)}
 .cover:disabled{background:none}
 .card.can{border-color:var(--main);background:var(--mainbg);box-shadow:0 0 0 1px var(--main)}
 .card.can p{color:var(--ink)}
-.names{border:1.5px solid var(--line);border-radius:6px;padding:12px;position:sticky;top:12px;max-height:calc(100vh - 24px);display:flex;flex-direction:column}
+.names{border:1.5px solid var(--line);border-radius:6px;padding:12px;position:sticky;top:12px;max-height:max(100vh - 580px,min(560px,100vh - 24px));display:flex;flex-direction:column}
 .names h3{margin:0;font-size:19px}
 .names p{margin:4px 0 10px;word-break:keep-all;color:var(--sub);font-size:15px}
 .names>div{display:grid;gap:6px;overflow-y:auto;min-height:60px;padding:3px}
