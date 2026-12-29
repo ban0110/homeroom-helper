@@ -892,7 +892,7 @@ async function importXlsx(file) {
 /* ───────── 시간표 도우미의 명렬표 ───────── */
 /* 시간표 도우미의 [담임 도우미]로 열면 주소 끝에 받아 갈 곳과 열쇠(#tw=포트.열쇠)가 붙는다. 우리 반의 번호와 이름만 오며, 이쪽에서 보내는 것은 없다 */
 const TW = location.protocol === 'file:' ? /^#tw=(\d+)\.([0-9a-f]{32})$/.exec(location.hash) : null;
-/* 마지막으로 살펴본 명렬표를 견주는 값. 같은 명단으로 다시 묻거나 지운 학급을 되살리지 않는다(이름은 들어 있지 않다) */
+/* 마지막으로 살펴본 명렬표를 견주는 값. 같은 명단으로 다시 묻지 않는다(이름은 들어 있지 않다) */
 const SEEN = 'damim-roster';
 /* '2-7', '2학년 7반', '2-07'을 같은 학급으로 본다 */
 const clsKey = s => { const m = /^(\d)\s*(?:-|학년)\s*0?(\d{1,2})\s*반?$/.exec(s); return m ? `${m[1]}-${m[2]}` : s; };
@@ -904,16 +904,42 @@ async function askRoster() {
     return await r.json();
   } finally { clearTimeout(t); }
 }
-/* 비어 있으면 바로 채우고, 이미 있는 명렬표와 다르면 무엇이 바뀌는지 보이고 [반영]을 누를 때만 바꾼다. hand는 단추를 눌러 부른 것 */
-async function takeRoster(hand) {
+/* 시간표 도우미로 열면 담당 학급을 바로 보인다. 드라이브와 아직 맞추지 못했으면(ready가 거짓) 이미 있는 학급을 고르기만 하고, 새로 만드는 것은 맞춘 뒤에 한다 */
+let twLeft = !!TW, roomLate = false;
+const roomOf = v => db.classes.find(k => k.year === v.year && clsKey(k.cls) === v.cls);
+const roomIn = r => ({ year: Number(r.year), cls: cleanText(r.cls) });
+function openRoom(v, ready) {
+  let c = roomOf(v);
+  if (!c && ready && !clsProblem(v, '')) { c = { id: newId(), ...v, students: [] }; db.classes.push(c); }
+  if (!c || db.current === c.id) return;
+  db.current = c.id;
+  save();
+  render();
+}
+/* 처음 열 때: 있는 학급을 먼저 보이고, 드라이브와 맞춘 뒤 명렬표를 채운다. 연결이 끊겨 있었으면 다시 이어졌을 때 한 번 한다(그사이 보던 학급은 바꾸지 않는다) */
+async function startRoom() {
+  const first = askRoster().then(r => openRoom(roomIn(r), false)).catch(() => {});
+  await sync();
+  await first;
+  await fillRoom(true);
+  roomLate = true;
+}
+async function fillRoom(show) {
+  if (!twLeft || getLink() && driveState !== 'ok') return;
+  twLeft = false;
+  await takeRoster(false, show || !cur());
+}
+/* 비어 있으면 바로 채우고, 이미 있는 명렬표와 다르면 무엇이 바뀌는지 보이고 [반영]을 누를 때만 바꾼다. hand는 단추를 눌러 부른 것, show는 담당 학급을 보일 것인지 */
+async function takeRoster(hand, show = true) {
   let r;
   try { r = await askRoster(); } catch (e) {
     if (hand) await tell('불러오지 못했습니다', "시간표 도우미와 연결이 끊겼습니다.\n시간표 도우미의 [담임 도우미]를 눌러 다시 열어 주세요.");
     return;
   }
   const list = sortSt(asArr(r.list).map(s => ({ no: Number(s.no), name: cleanText(s.name) })).filter(s => okNo(s.no) && s.name));
-  const v = { year: Number(r.year), cls: cleanText(r.cls) };
-  if (!list.length || clsProblem(v, '') && !db.classes.some(c => c.year === v.year && clsKey(c.cls) === v.cls)) {
+  const v = roomIn(r);
+  if (!hand && show) openRoom(v, true);
+  if (!list.length || clsProblem(v, '') && !roomOf(v)) {
     if (hand) await tell('학생 명단이 없습니다', '시간표 도우미에 올해 학생 명렬표를 먼저 불러와 주세요.');
     return;
   }
@@ -924,8 +950,8 @@ async function takeRoster(hand) {
   }
   const mark = sign(JSON.stringify([v, list]));
   const seen = () => { try { localStorage.setItem(SEEN, mark); } catch (e) { /* 다음에 한 번 더 살펴볼 뿐이다 */ } };
-  try { if (!hand && localStorage.getItem(SEEN) === mark) return; } catch (e) { /* 처음 보는 것으로 친다 */ }
-  let c = db.classes.find(k => k.year === v.year && clsKey(k.cls) === v.cls);
+  let c = roomOf(v);
+  try { if (!hand && c?.students.length && localStorage.getItem(SEEN) === mark) return; } catch (e) { /* 처음 보는 것으로 친다 */ }
   if (c && c.students.length) {
     const m = mergeStudents(c.students, list), was = id => c.students.find(o => o.id === id), who = s => `${s.no}번 ${s.name}`;
     const lines = [
@@ -948,7 +974,7 @@ async function takeRoster(hand) {
     db.classes.push(c);
   }
   c.students = mergeStudents(c.students, list).list;
-  db.current = c.id;
+  if (hand || show) db.current = c.id;
   seen();
   if (save()) toast(`시간표 도우미에서 ${c.cls} 학생 ${c.students.length}명을 불러왔습니다.`);
   render();
@@ -1083,6 +1109,7 @@ async function sync() {
   finally {
     driveBusy = false;
     if (mine() && driveState === 'save') soon();
+    if (roomLate && idle()) fillRoom(false);
   }
 }
 /* 드라이브의 번호가 이 기기가 아는 것과 다를 때 */
@@ -2402,8 +2429,8 @@ load();
 if (!getEdit().hash) markEdit(0);
 backView();
 render();
-/* 드라이브의 것을 먼저 가져온 뒤에 명렬표를 살펴본다. 드라이브와 맞지 않은 채로 채우면 어느 자료를 쓸지 또 묻게 된다 */
-sync().then(() => { if (TW && (!getLink() || driveState === 'ok')) takeRoster(); });
+/* 드라이브의 것을 먼저 가져온 뒤에 명렬표를 채운다. 드라이브와 맞지 않은 채로 채우면 어느 자료를 쓸지 또 묻게 된다 */
+if (TW) startRoom(); else sync();
 </script>
 </body>
 </html>
