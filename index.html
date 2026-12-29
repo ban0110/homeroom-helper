@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<!-- 이 줄이 외부 전송과 외부 파일 불러오기를 막는다. 선생님이 연결한 구글 드라이브의 중계 주소(구글 앱스 스크립트)에만 보낼 수 있다 -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; connect-src https://script.google.com https://script.googleusercontent.com; form-action 'none'; base-uri 'none'">
+<!-- 이 줄이 외부 전송과 외부 파일 불러오기를 막는다. 선생님이 연결한 구글 드라이브의 중계 주소(구글 앱스 스크립트)에만 보낼 수 있다. localhost는 같은 컴퓨터의 시간표 도우미에서 우리 반 명렬표를 받을 때만 쓴다 -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; connect-src https://script.google.com https://script.googleusercontent.com http://localhost:48631 http://localhost:48632 http://localhost:48633 http://localhost:48634 http://localhost:48635 http://localhost:48636 http://localhost:48637 http://localhost:48638 http://localhost:48639 http://localhost:48640; form-action 'none'; base-uri 'none'">
 <title>담임 도우미</title>
 <style>
 :root{--ink:#1c2733;--sub:#475467;--line:#9ca8b8;--soft:#eef2f6;--main:#0b5c6b;--mainbg:#e0f1f3;--bad:#a62216;--badbg:#fdeceA}
@@ -81,6 +81,7 @@ dialog p{margin:0 0 10px;white-space:pre-line}
 .btns{display:flex;justify-content:flex-end;gap:8px;margin-top:18px}
 .prev{border:1.5px solid var(--line);border-radius:8px;max-height:34vh;overflow:auto;padding:8px 14px;margin-top:12px;columns:160px}
 .prev div{break-inside:avoid}
+.prev.one{columns:auto}
 #toast.undo{left:10px;bottom:12px;transform:none;padding:10px 12px}
 #toast button{margin-left:14px;min-height:40px;padding:4px 14px;background:#fff;color:var(--ink);font-weight:700}
 #toast{z-index:20;position:fixed;left:50%;bottom:28px;transform:translateX(-50%);background:var(--ink);color:#fff;padding:12px 22px;border-radius:8px;max-width:92vw}
@@ -337,6 +338,7 @@ main.start{grid-template-columns:minmax(0,1fr)}
       <label style="flex:1 1 160px">이름<input id="addName" maxlength="30" autocomplete="off"></label>
       <button id="addSt">학생 추가</button>
       <button type="button" id="xls">엑셀 불러오기</button>
+      <button type="button" id="tw1" hidden>시간표 도우미에서 불러오기</button>
     </form>
     <p class="err" id="stErr" role="alert"></p>
     <div id="list"></div>
@@ -345,6 +347,7 @@ main.start{grid-template-columns:minmax(0,1fr)}
   <section id="none" class="empty">
     <h2>먼저 학급을 만들어 주세요</h2>
     <p><button class="main" id="first">새 학급 만들기</button></p>
+    <p><button id="tw2" hidden>시간표 도우미에서 불러오기</button></p>
     <p><button id="demo2">연습용 학급 열기</button></p>
     <p class="note">가상 학생 30명으로 모든 기능을 써 볼 수 있습니다.</p>
   </section>
@@ -883,6 +886,71 @@ async function importXlsx(file) {
   if (!now) { toast('다른 창에서 지운 학급이라 불러오지 않았습니다.'); return; }
   now.students = mergeStudents(now.students, found.list).list;
   if (save()) toast(`${now.students.length}명을 불러왔습니다.`);
+  render();
+}
+
+/* ───────── 시간표 도우미의 명렬표 ───────── */
+/* 시간표 도우미의 [담임 도우미]로 열면 주소 끝에 받아 갈 곳과 열쇠(#tw=포트.열쇠)가 붙는다. 우리 반의 번호와 이름만 오며, 이쪽에서 보내는 것은 없다 */
+const TW = location.protocol === 'file:' ? /^#tw=(\d+)\.([0-9a-f]{32})$/.exec(location.hash) : null;
+/* 마지막으로 살펴본 명렬표를 견주는 값. 같은 명단으로 다시 묻거나 지운 학급을 되살리지 않는다(이름은 들어 있지 않다) */
+const SEEN = 'damim-roster';
+/* '2-7', '2학년 7반', '2-07'을 같은 학급으로 본다 */
+const clsKey = s => { const m = /^(\d)\s*(?:-|학년)\s*0?(\d{1,2})\s*반?$/.exec(s); return m ? `${m[1]}-${m[2]}` : s; };
+async function askRoster() {
+  const stop = new AbortController(), t = setTimeout(() => stop.abort(), 8000);
+  try {
+    const r = await fetch(`http://localhost:${TW[1]}/roster?k=${TW[2]}`, { method: 'POST', signal: stop.signal });
+    if (!r.ok) throw new Error('답');
+    return await r.json();
+  } finally { clearTimeout(t); }
+}
+/* 비어 있으면 바로 채우고, 이미 있는 명렬표와 다르면 무엇이 바뀌는지 보이고 [반영]을 누를 때만 바꾼다. hand는 단추를 눌러 부른 것 */
+async function takeRoster(hand) {
+  let r;
+  try { r = await askRoster(); } catch (e) {
+    if (hand) await tell('불러오지 못했습니다', "시간표 도우미와 연결이 끊겼습니다.\n시간표 도우미의 [담임 도우미]를 눌러 다시 열어 주세요.");
+    return;
+  }
+  const list = sortSt(asArr(r.list).map(s => ({ no: Number(s.no), name: cleanText(s.name) })).filter(s => okNo(s.no) && s.name));
+  const v = { year: Number(r.year), cls: cleanText(r.cls) };
+  if (!list.length || clsProblem(v, '') && !db.classes.some(c => c.year === v.year && clsKey(c.cls) === v.cls)) {
+    if (hand) await tell('학생 명단이 없습니다', '시간표 도우미에 올해 학생 명렬표를 먼저 불러와 주세요.');
+    return;
+  }
+  const twice = [...new Set(list.filter((s, i) => i && list[i - 1].no === s.no).map(s => s.no))];
+  if (twice.length) {
+    if (hand) await tell('불러오지 못했습니다', `번호가 겹치는 학생이 있습니다: ${twice.map(n => n + '번').join(', ')}\n시간표 도우미의 학생 명렬표를 확인해 주세요.`);
+    return;
+  }
+  const mark = sign(JSON.stringify([v, list]));
+  const seen = () => { try { localStorage.setItem(SEEN, mark); } catch (e) { /* 다음에 한 번 더 살펴볼 뿐이다 */ } };
+  try { if (!hand && localStorage.getItem(SEEN) === mark) return; } catch (e) { /* 처음 보는 것으로 친다 */ }
+  let c = db.classes.find(k => k.year === v.year && clsKey(k.cls) === v.cls);
+  if (c && c.students.length) {
+    const m = mergeStudents(c.students, list), was = id => c.students.find(o => o.id === id), who = s => `${s.no}번 ${s.name}`;
+    const lines = [
+      ...m.list.filter(s => !was(s.id)).map(s => `추가: ${who(s)}`),
+      ...m.gone.map(s => `빠짐: ${who(s)}`),
+      ...m.list.filter(s => was(s.id) && was(s.id).no !== s.no).map(s => `번호 바뀜: ${s.name} ${was(s.id).no}번 → ${s.no}번`)
+    ];
+    if (!lines.length) { seen(); if (hand) toast('시간표 도우미의 명렬표와 같습니다.'); return; }
+    const ok = await openDialog({
+      title: `${clsTitle(c)} 명렬표 반영`, ok: '반영', cancel: '그대로 두기',
+      body: ['시간표 도우미의 명렬표와 다릅니다. 아래와 같이 바꿀까요?', el('div', { className: 'prev one' }, ...lines.map(x => el('div', { textContent: x }))),
+        '남아 있는 학생의 자리·구역·역할은 그대로 두고, 빠지는 학생의 것만 비웁니다.']
+    });
+    seen();
+    if (!ok) return;
+    c = again(c);
+    if (!c) { toast('다른 창에서 지운 학급이라 반영하지 않았습니다.'); return; }
+  } else if (!c) {
+    c = { id: newId(), ...v, students: [] };
+    db.classes.push(c);
+  }
+  c.students = mergeStudents(c.students, list).list;
+  db.current = c.id;
+  seen();
+  if (save()) toast(`시간표 도우미에서 ${c.cls} 학생 ${c.students.length}명을 불러왔습니다.`);
   render();
 }
 
@@ -2295,6 +2363,8 @@ for (const [id, run] of [['fXls', importXlsx], ['fData', importData]]) $(id).onc
   if (f) await run(f);
   e.target.value = '';
 };
+$('tw1').hidden = $('tw2').hidden = !TW;
+$('tw1').onclick = $('tw2').onclick = () => takeRoster(true);
 $('addForm').onsubmit = e => {
   e.preventDefault();
   const no = Number($('addNo').value), name = cleanText($('addName').value);
@@ -2332,7 +2402,8 @@ load();
 if (!getEdit().hash) markEdit(0);
 backView();
 render();
-sync();
+/* 드라이브의 것을 먼저 가져온 뒤에 명렬표를 살펴본다. 드라이브와 맞지 않은 채로 채우면 어느 자료를 쓸지 또 묻게 된다 */
+sync().then(() => { if (TW && (!getLink() || driveState === 'ok')) takeRoster(); });
 </script>
 </body>
 </html>
