@@ -7,19 +7,20 @@
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; connect-src https://script.google.com https://script.googleusercontent.com http://localhost:48631 http://localhost:48632 http://localhost:48633 http://localhost:48634 http://localhost:48635 http://localhost:48636 http://localhost:48637 http://localhost:48638 http://localhost:48639 http://localhost:48640; form-action 'none'; base-uri 'none'">
 <title>담임 도우미</title>
 <style>
-:root{--ink:#1c2733;--sub:#475467;--line:#9ca8b8;--soft:#eef2f6;--main:#0b5c6b;--mainbg:#e0f1f3;--bad:#a62216;--badbg:#fdeceA}
+/* 색은 교사 도우미(widget.ps1의 $cBg, $cTx, $cSub, $cAc, $cLine, $cMeBg, $cWn, $cRd)와 같게 둔다 */
+:root{--ink:#1d2433;--sub:#475467;--line:#9ca8b8;--soft:#eef0f4;--main:#1f5ad6;--mainbg:#eef4ff;--bad:#b42318;--badbg:#fdecea}
 *{box-sizing:border-box}
-body{margin:0;background:#f5f7f9;color:var(--ink);font:17px/1.55 "Malgun Gothic","Noto Sans KR",sans-serif;word-break:keep-all}
-button,input,select{font:inherit;color:inherit;min-height:44px;border:1.5px solid var(--line);border-radius:8px;background:#fff;padding:6px 12px}
+body{margin:0;background:#f4f6fa;color:var(--ink);font:17px/1.55 "Malgun Gothic","Noto Sans KR",sans-serif;word-break:keep-all}
+button,input,select{font:inherit;color:inherit;min-height:44px;border:1.5px solid var(--line);border-radius:4px;background:#fff;padding:6px 12px}
 /* 손가락으로 누르면 눌린 색이 남으므로, 올려놓을 때의 색은 마우스에만 쓴다 */
 /* 칸 안의 예시 문구: 적은 값과 헷갈리지 않게 연하게 */
 ::placeholder{color:#a8b1bd;opacity:1}
 button{cursor:pointer;touch-action:manipulation}
 @media(hover:hover){button:hover{background:var(--soft)}}
 button.main{background:var(--main);border-color:var(--main);color:#fff;font-weight:700}
-@media(hover:hover){button.main:hover{background:#094b57}}
+@media(hover:hover){button.main:hover{background:#1a4cb5}}
 button:disabled{color:var(--sub);background:var(--soft);cursor:default}
-:focus-visible{outline:3px solid #2f8fa3;outline-offset:1px}
+:focus-visible{outline:3px solid #6d97ee;outline-offset:1px}
 /* 탭을 옮길 때 스크롤 막대가 생기고 없어져도 내용이 옆으로 밀리지 않게 자리를 늘 비워 둔다 */
 html{scrollbar-gutter:stable}
 header{background:#fff;border-bottom:1.5px solid var(--line);padding:10px 20px;display:flex;flex-wrap:wrap;gap:8px 20px;align-items:center}
@@ -33,8 +34,8 @@ nav{display:flex;flex-wrap:wrap;gap:6px}
 .how>li+li{border-top:1px solid var(--line);padding-top:10px}
 .pair{display:grid;grid-template-columns:minmax(0,1fr) 350px;gap:8px 20px;align-items:start}
 .pair .main{margin-top:8px}
-.care{background:#fff3cd;border-radius:8px;padding:8px 12px}
-.shot{border:1.5px solid var(--line);border-radius:8px;background:#fff;padding:10px 12px;display:grid;gap:7px;justify-items:start;font-size:14px;line-height:22px;cursor:default;user-select:none;-webkit-user-select:none}
+.care{background:#fff3df;border-radius:4px;padding:8px 12px}
+.shot{border:1.5px solid var(--line);border-radius:4px;background:#fff;padding:10px 12px;display:grid;gap:7px;justify-items:start;font-size:14px;line-height:22px;cursor:default;user-select:none;-webkit-user-select:none}
 .shot span{padding:1px 8px;border-radius:5px}
 .shot .ln{display:flex;gap:7px;align-items:flex-start;width:100%;padding:0}
 .shot .bx{border:1px solid var(--line)}
@@ -51,7 +52,7 @@ nav{display:flex;flex-wrap:wrap;gap:6px}
 @media(max-width:700px){.pair{grid-template-columns:minmax(0,1fr)}}
 nav button[aria-current]{background:var(--mainbg);border-color:var(--main);color:var(--main);font-weight:700}
 main{max-width:1400px;margin:0 auto;padding:20px;display:grid;grid-template-columns:340px minmax(0,1fr);gap:20px;align-items:start}
-section{background:#fff;border:1.5px solid var(--line);border-radius:12px;padding:18px}
+section{background:#fff;border:1.5px solid var(--line);border-radius:6px;padding:18px}
 .side{display:grid;gap:20px}
 label{display:block;color:var(--sub);font-size:15px}
 label>input,label>select{display:block;width:100%;margin-top:3px;color:var(--ink);font-size:17px}
@@ -60,8 +61,8 @@ label>input,label>select{display:block;width:100%;margin-top:3px;color:var(--ink
 .cap{color:var(--sub);font-size:15px;margin-bottom:3px}
 .seg{display:inline-flex}
 .seg button{white-space:nowrap;border-radius:0;position:relative}
-.seg button:first-child{border-radius:8px 0 0 8px}
-.seg button:last-child{border-radius:0 8px 8px 0}
+.seg button:first-child{border-radius:4px 0 0 4px}
+.seg button:last-child{border-radius:0 4px 4px 0}
 .seg button+button{margin-left:-1.5px}
 .seg [aria-pressed=true]{background:var(--mainbg);border-color:var(--main);color:var(--main);font-weight:700;z-index:1}
 .seg :focus-visible{z-index:2}
@@ -80,16 +81,16 @@ label>input,label>select{display:block;width:100%;margin-top:3px;color:var(--ink
 .st input:first-child,#addNo{text-align:center}
 #addNo{width:84px}
 .empty{text-align:center;padding:48px 16px;grid-column:1/-1}
-dialog{border:1.5px solid var(--line);border-radius:12px;padding:22px;width:min(560px,94vw);max-height:92vh;color:inherit}
+dialog{border:1.5px solid var(--line);border-radius:6px;padding:22px;width:min(560px,94vw);max-height:92vh;color:inherit}
 dialog::backdrop{background:rgba(20,30,40,.5)}
 dialog p{margin:0 0 10px;white-space:pre-line}
 .btns{display:flex;justify-content:flex-end;gap:8px;margin-top:18px}
-.prev{border:1.5px solid var(--line);border-radius:8px;max-height:34vh;overflow:auto;padding:8px 14px;margin-top:12px;columns:160px}
+.prev{border:1.5px solid var(--line);border-radius:4px;max-height:34vh;overflow:auto;padding:8px 14px;margin-top:12px;columns:160px}
 .prev div{break-inside:avoid}
 .prev.one{columns:auto}
 #toast.undo{left:10px;bottom:12px;transform:none;padding:10px 12px}
 #toast button{margin-left:14px;min-height:40px;padding:4px 14px;background:#fff;color:var(--ink);font-weight:700}
-#toast{z-index:20;position:fixed;left:50%;bottom:28px;transform:translateX(-50%);background:var(--ink);color:#fff;padding:12px 22px;border-radius:8px;max-width:92vw}
+#toast{z-index:20;position:fixed;left:50%;bottom:28px;transform:translateX(-50%);background:var(--ink);color:#fff;padding:12px 22px;border-radius:4px;max-width:92vw}
 [hidden]{display:none!important}
 #page{max-width:1700px;margin:0 auto;padding:16px 20px;display:grid;grid-template-columns:minmax(0,1fr);gap:16px}
 .bar{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:end}
@@ -97,7 +98,7 @@ dialog p{margin:0 0 10px;white-space:pre-line}
 dialog .bar+.bar{margin-top:14px}
 .memo{flex:1 1 200px}
 .kept{display:grid;gap:8px}
-.kept>div{display:flex;flex-wrap:wrap;gap:8px;align-items:center;border:1.5px solid var(--line);border-radius:8px;padding:8px 12px}
+.kept>div{display:flex;flex-wrap:wrap;gap:8px;align-items:center;border:1.5px solid var(--line);border-radius:4px;padding:8px 12px}
 .kept span{flex:1 1 220px}
 .kept b{display:block;font-size:19px}
 .kept small{color:var(--sub);font-size:15px}
@@ -105,14 +106,14 @@ dialog .bar+.bar{margin-top:14px}
 .bar .only{flex:0 1 300px}
 .bar .gone input{width:150px}
 .chk{display:flex;align-items:center;gap:8px;min-height:44px;min-width:0!important;color:var(--ink);font-size:17px;cursor:pointer}
-.chk input{width:22px;height:22px;min-height:0;margin:0;flex:none}
+.chk input{accent-color:var(--main);width:22px;height:22px;min-height:0;margin:0;flex:none}
 .work{display:grid;gap:16px;align-items:start;grid-template-columns:minmax(0,1fr)}
 .work.with{grid-template-columns:minmax(0,1fr) clamp(320px,30vw,460px)}
 .res h2{font-size:26px;text-align:center}
 .on{background:var(--mainbg);border-color:var(--main);color:var(--main);font-weight:700}
 .inline{display:flex;align-items:center;gap:10px}
 .inline .cap{margin:0}
-.hint{min-height:44px;display:flex;flex-wrap:wrap;gap:8px;align-items:center;color:var(--ink);margin:0 0 12px;background:var(--soft);border-radius:8px;padding:3px 12px}
+.hint{min-height:44px;display:flex;flex-wrap:wrap;gap:8px;align-items:center;color:var(--ink);margin:0 0 12px;background:var(--soft);border-radius:4px;padding:3px 12px}
 .seats{container-type:inline-size;margin:0 auto}
 .grid{display:grid;gap:8px 0}
 .seat{min-width:0;min-height:72px;padding:4px 0;line-height:1.25;font-size:var(--fs);font-weight:700;overflow-wrap:anywhere;display:flex;flex-direction:column;align-items:center;justify-content:center}
@@ -120,7 +121,7 @@ dialog .bar+.bar{margin-top:14px}
 .seat.empty{border-style:dashed;color:var(--sub);font-weight:400;font-size:15px}
 .seat.off{border-style:solid;background:#dfe4ea;color:var(--ink)}
 .seat.can{border:2.5px solid var(--main);background:var(--mainbg);color:var(--main);font-weight:700}
-.fixed{background:#fff3cd;border-color:#8a6100}
+.fixed{background:#fff3df;border-color:#9a4506}
 .sel{outline:4px solid var(--main);outline-offset:1px}
 .room{display:grid;grid-template-columns:40px minmax(0,1fr) 40px;gap:12px;margin:0 auto}
 .wall{display:flex;flex-direction:column;border-radius:6px}
@@ -129,10 +130,10 @@ dialog .bar+.bar{margin-top:14px}
 .window span{background:#fff;border:2px solid #3b7fb0;border-radius:6px;padding:12px 4px;color:#0f4a75}
 .doors{justify-content:space-between;background:linear-gradient(var(--line),var(--line)) center/8px 100% no-repeat}
 .doors span{display:flex;align-items:center;justify-content:center;height:76px;border:2.5px solid #8a5a2b;border-radius:6px;background:#f6e5cf;color:#5c3813}
-.desk{display:flex;align-items:center;justify-content:center;min-width:64px;max-width:100%;height:76px;margin:16px auto;border:1.5px solid #667485;border-radius:8px;background:#d3d9e0;font-size:27px;font-weight:700}
+.desk{display:flex;align-items:center;justify-content:center;min-width:64px;max-width:100%;height:76px;margin:16px auto;border:1.5px solid #667485;border-radius:4px;background:#d3d9e0;font-size:27px;font-weight:700}
 .chips{display:flex;flex-wrap:wrap;gap:8px}
 .chips button{font-size:19px}
-.left{margin-top:18px;border:1.5px solid var(--line);border-radius:10px;padding:12px}
+.left{margin-top:18px;border:1.5px solid var(--line);border-radius:6px;padding:12px}
 .left h3{margin:0;font-size:19px}
 .left p{margin:4px 0 10px;color:var(--sub);font-size:15px}
 .panel{text-align:center;position:sticky;top:12px}
@@ -145,7 +146,7 @@ dialog .bar+.bar{margin-top:14px}
 @media(hover:hover){.rec .who:hover{background:var(--soft)}}
 .rec .who.on{background:var(--mainbg);border-color:var(--main)}
 .rec em{font-style:normal;color:var(--sub);font-size:15px}
-.card{border:1.5px solid var(--line);border-radius:10px;padding:14px;display:grid;gap:8px;align-content:start}
+.card{border:1.5px solid var(--line);border-radius:6px;padding:14px;display:grid;gap:8px;align-content:start}
 .card h3{margin:0;font-size:21px;display:flex;justify-content:space-between;gap:8px;overflow-wrap:anywhere}
 .card h3 span{font-size:17px;font-weight:400;white-space:nowrap}
 .card p{margin:0;color:var(--sub);overflow-wrap:anywhere}
@@ -173,7 +174,7 @@ dialog .bar+.bar{margin-top:14px}
 .solo .count{text-align:center}
 .solo .show{text-align:center;min-height:292px;display:grid;place-content:center}
 .order{display:grid;grid-template-columns:repeat(auto-fill,minmax(256px,1fr));gap:8px;margin-top:16px}
-.order div{border:1.5px solid var(--line);border-radius:8px;padding:8px 12px;font-size:22px;font-weight:700;overflow-wrap:anywhere}
+.order div{border:1.5px solid var(--line);border-radius:4px;padding:8px 12px;font-size:22px;font-weight:700;overflow-wrap:anywhere}
 .order small{color:var(--main);font-weight:700;font-size:19px;margin-right:10px}
 .lots{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px;margin-top:16px}
 .lots button{display:grid;justify-items:center;gap:2px;padding:10px 8px}
@@ -184,7 +185,7 @@ dialog .bar+.bar{margin-top:14px}
 .lots .miss{background:var(--soft)}
 .lots .miss b{font-weight:400}
 .wide{width:min(900px,96vw)}
-.paper{background:var(--soft);border-radius:8px;padding:12px;text-align:center;margin-top:12px;max-height:52vh;overflow:auto}
+.paper{background:var(--soft);border-radius:4px;padding:12px;text-align:center;margin-top:12px;max-height:52vh;overflow:auto}
 .paper img{max-width:100%;max-height:48vh;border:1px solid var(--line);margin:0 4px}
 .apart{margin:18px 0 0;padding-top:12px;border-top:1.5px solid var(--line);text-align:right}
 .apart button{font-size:15px;min-height:40px;color:var(--sub)}
@@ -206,7 +207,7 @@ main.start{grid-template-columns:minmax(0,1fr)}
 .ghost2{visibility:hidden}
 .say b{margin-right:8px}
 .res{position:relative}
-.menu{position:absolute;z-index:5;display:flex;gap:4px;background:#fff;border:2px solid var(--main);border-radius:8px;padding:4px;box-shadow:0 4px 14px rgba(20,30,40,.3)}
+.menu{position:absolute;z-index:5;display:flex;gap:4px;background:#fff;border:2px solid var(--main);border-radius:4px;padding:4px;box-shadow:0 4px 14px rgba(20,30,40,.3)}
 .menu button{min-height:38px;padding:2px 10px;font-size:15px;white-space:nowrap}
 .set{width:min(860px,100%);margin:0 auto}
 .set .head h2{text-align:left}
@@ -221,9 +222,9 @@ main.start{grid-template-columns:minmax(0,1fr)}
 .step .bar .note{margin:0;flex:1 1 240px;align-self:end;padding-bottom:10px}
 .tabs{display:flex;flex-wrap:wrap;border-bottom:1.5px solid var(--line);margin-bottom:12px}
 .tabs h2{margin:0 14px 0 0;align-self:center}
-.tabs button{border:0;border-bottom:4px solid transparent;border-radius:0;background:none;padding:6px 16px;color:var(--sub)}
-@media(hover:hover){.tabs button:hover{background:var(--soft)}}
-.tabs button[aria-pressed=true]{border-bottom-color:var(--main);color:var(--main);font-weight:700}
+.tabs button{border:1.5px solid var(--line);border-bottom:0;border-radius:0;background:#e4e8ef;padding:8.5px 16px 6px;color:var(--sub);margin-right:4px}
+@media(hover:hover){.tabs button:not([aria-pressed=true]):hover{background:var(--soft)}}
+.tabs button[aria-pressed=true]{border-top:4px solid var(--main);background:#fff;color:var(--main);font-weight:700;margin-bottom:-1.5px;padding:6px 16px 7.5px}
 .head{display:flex;flex-wrap:wrap;gap:8px 16px;justify-content:space-between;align-items:center;margin-bottom:12px}
 .head h2{margin:0;flex:1;text-align:center}
 .end{margin-left:auto}
@@ -240,11 +241,11 @@ main.start{grid-template-columns:minmax(0,1fr)}
 .rows .card .chips{position:relative;z-index:1;pointer-events:none}
 .rows .card .chips button{pointer-events:auto}
 .cover{position:absolute;inset:0;width:100%;min-height:0;border:0;border-radius:9px;background:none}
-@media(hover:hover){.cover:hover{background:rgba(11,92,107,.12)}}
+@media(hover:hover){.cover:hover{background:rgba(31,90,214,.12)}}
 .cover:disabled{background:none}
 .card.can{border-color:var(--main);background:var(--mainbg);box-shadow:0 0 0 1px var(--main)}
 .card.can p{color:var(--ink)}
-.names{border:1.5px solid var(--line);border-radius:10px;padding:12px;position:sticky;top:12px;max-height:calc(100vh - 24px);display:flex;flex-direction:column}
+.names{border:1.5px solid var(--line);border-radius:6px;padding:12px;position:sticky;top:12px;max-height:calc(100vh - 24px);display:flex;flex-direction:column}
 .names h3{margin:0;font-size:19px}
 .names p{margin:4px 0 10px;word-break:keep-all;color:var(--sub);font-size:15px}
 .names>div{display:grid;gap:6px;overflow-y:auto;min-height:60px;padding:3px}
@@ -253,7 +254,7 @@ main.start{grid-template-columns:minmax(0,1fr)}
 .drag{opacity:.4}
 .over{border-color:var(--main);background:var(--mainbg);box-shadow:0 0 0 2px var(--main)}
 .seat.over{border:2.5px solid var(--main);background:var(--mainbg);box-shadow:0 0 0 3px var(--main)}
-.ghost{position:fixed;left:0;top:0;z-index:50;pointer-events:none;background:var(--main);color:#fff;font-size:19px;font-weight:700;border-radius:8px;padding:8px 16px;white-space:nowrap}
+.ghost{position:fixed;left:0;top:0;z-index:50;pointer-events:none;background:var(--main);color:#fff;font-size:19px;font-weight:700;border-radius:4px;padding:8px 16px;white-space:nowrap}
 /* 화면이 작거나 배율이 커서 창이 1480보다 좁게 열려도 같은 층위의 단추가 한 줄에 들어가게 한다 */
 @media(max-width:1450px){.steps{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.bar .only{flex-basis:220px}}
 @media(max-width:700px){.tops{display:none}.item{grid-template-columns:minmax(0,1fr) 72px 64px;margin-bottom:10px}.item .d{grid-column:1/-1;grid-row:2}.rows .card{grid-template-columns:minmax(0,1fr)}.rows .card .chips{grid-column:1;grid-row:auto}}
@@ -478,7 +479,13 @@ function openDialog({ title, body, ok = '확인', cancel = '취소', onOk, wide,
 const tell = (title, msg) => openDialog({ title, body: msg, cancel: '' });
 
 /* ───────── 자료 ───────── */
-const emptyDb = () => ({ version: 1, current: '', opts: fixOpts(), free: fixFree(), classes: [] });
+/* 저장하는 항목이 늘거나 뜻이 바뀌면 1씩 올린다. 예전 화면이 모르는 항목을 버린 채 덮어쓰지 않게, 더 큰 번호의 자료는 고치지 않는다 */
+const FORM = 2;
+const formOf = text => Number(/"form":(\d+)/.exec(text || '')?.[1] || 1);
+const OLD_PAGE = '더 새로운 버전에서 저장한 자료입니다. 이 창을 닫고 다시 열어 주세요. 교사 도우미에서 열었으면 교사 도우미를 먼저 업데이트해 주세요.';
+/* 더 새로운 자료를 만나 저장과 드라이브 맞추기를 멈춘 상태 */
+let stale = false;
+const emptyDb = () => ({ version: 1, form: FORM, current: '', opts: fixOpts(), free: fixFree(), classes: [] });
 let db;
 const cur = () => db.classes.find(c => c.id === db.current) || null;
 /* 확인 창이 떠 있는 동안 다른 창에서 저장하면 자료가 새로 읽히므로, 창을 닫은 뒤에는 같은 학급을 다시 찾는다. 없으면 null */
@@ -516,7 +523,7 @@ function checkDb(raw) {
   for (const a of classes.filter((x, i) => sem[i] === 2 && classes.some((b, j) => sem[j] === 1 && sameCls(x, b)))) a.cls += ' (2학기)';
   if (classes.some((a, i) => classes.some((b, j) => j > i && (sameCls(a, b) || a.id === b.id)))) throw new Error('학급');
   const current = classes.some(c => c.id === raw.current) ? raw.current : (classes[0]?.id || '');
-  return { version: 1, current, opts: fixOpts(raw.opts), free: fixFree(raw.free), classes };
+  return { version: 1, form: FORM, current, opts: fixOpts(raw.opts), free: fixFree(raw.free), classes };
 }
 /* 저장본이 깨졌으면 함께 저장해 둔 사본에서 되살린다 */
 function load() {
@@ -529,10 +536,11 @@ function load() {
     try {
       const raw = JSON.parse(text);
       /* 프로그램이 바뀌어 저장하는 모양만 달라진 것은 고친 것으로 치지 않는다. 그러지 않으면 드라이브와 다르다고 잘못 묻는다 */
-      same = getLink()?.hash === sign(JSON.stringify({ classes: raw.classes, free: raw.free }));
+      same = formOf(text) <= FORM && getLink()?.hash === sign(JSON.stringify({ ...(raw.form ? { form: raw.form } : {}), classes: raw.classes, free: raw.free }));
       db = checkDb(raw);
     } catch (e) { continue; }
     if (same) patchLink({ hash: sign(pack()) });
+    if (formOf(text) > FORM) { stale = true; warn(OLD_PAGE); showDrive('old'); return; }
     if (text !== main) { save(); toast('저장된 자료에 문제가 있어 사본에서 되살렸습니다.'); }
     return;
   }
@@ -545,6 +553,7 @@ function save() {
   dropUndo();
   if (cur()) fix(cur());
   try {
+    if (formOf(localStorage.getItem(KEY)) > FORM) { stale = true; warn(OLD_PAGE); showDrive('old'); return false; }
     const text = JSON.stringify(db);
     localStorage.setItem(KEY, text);
     localStorage.setItem(KEY + '-사본', text);
@@ -1036,6 +1045,7 @@ async function importData(file) {
   try {
     const raw = JSON.parse(await file.text());
     if (raw.app !== KEY) throw new Error('다른 파일');
+    if (Number(raw.form) > FORM) { await tell('불러올 수 없는 파일', OLD_PAGE); return; }
     inDb = checkDb(raw);
     if (!inDb.classes.length) throw new Error('빈 파일');
   } catch (e) {
@@ -1065,7 +1075,7 @@ const getLink = () => { try { const l = JSON.parse(localStorage.getItem(LINK)); 
 const setLink = l => { try { if (l) localStorage.setItem(LINK, JSON.stringify(l)); else localStorage.removeItem(LINK); } catch (e) { /* 저장 공간이 없으면 save가 알린다 */ } };
 const patchLink = v => { const l = getLink(); if (l) setLink({ ...l, ...v }); };
 /* 보고 있는 학급과 표시 방법은 기기마다 다를 수 있어 보내지 않는다 */
-const pack = () => JSON.stringify({ classes: db.classes, free: db.free });
+const pack = () => JSON.stringify({ form: FORM, classes: db.classes, free: db.free });
 /* 내용이 같은지 견주는 짧은 값 */
 function sign(text) {
   let a = 0xdeadbeef, b = 0x41c6ce57;
@@ -1090,17 +1100,18 @@ const DRIVE = {
   ok: ['드라이브 저장됨', '구글 드라이브에 저장되어 있습니다.'],
   save: ['저장하는 중', '구글 드라이브에 저장하고 있습니다.'],
   off: ['드라이브 끊김', '구글 드라이브에 연결하지 못했습니다. 고친 내용은 이 기기에 저장되어 있고, 연결되면 저절로 맞춥니다.'],
-  differ: ['드라이브와 다름', '이 기기와 구글 드라이브의 내용이 다릅니다. [지금 맞추기]를 눌러 쓸 자료를 선택하세요.']
+  differ: ['드라이브와 다름', '이 기기와 구글 드라이브의 내용이 다릅니다. [지금 맞추기]를 눌러 쓸 자료를 선택하세요.'],
+  old: ['다시 열어 주세요', '구글 드라이브에 ' + OLD_PAGE + ' 이 창에서 고친 내용은 드라이브에 올리지 않습니다.']
 };
 function showDrive(state = driveState) {
   driveState = state;
-  const on = !!getLink(), bad = state === 'off' || state === 'differ';
+  const on = !!getLink(), bad = state === 'off' || state === 'differ' || state === 'old';
   $('drv').hidden = $('drvOn').hidden = !on;
   $('drvOff').hidden = on;
   $('fileNote').hidden = on;
   [$('drv').textContent, $('drvSay').textContent] = DRIVE[state];
   $('drv').className = $('drvSay').className = bad ? 'bad' : '';
-  $('drvNow').hidden = !bad;
+  $('drvNow').hidden = !bad || state === 'old';
 }
 /* 고친 직후에 올린다. 이어서 고치면 모아서 한 번에 */
 function soon() {
@@ -1123,7 +1134,7 @@ const idle = () => !document.querySelector('dialog[open]') && !drag && !held && 
 /* 드라이브와 맞춘다. 고친 것이 있으면 올리고, 없으면 새 내용이 있는지 본다 */
 async function sync() {
   const l = getLink();
-  if (!l || driveBusy || driveLater) return;
+  if (!l || driveBusy || driveLater || stale) return;
   driveBusy = true;
   driveWait = false;
   clearTimeout(driveTimer);
@@ -1141,7 +1152,7 @@ async function sync() {
       if (!mine()) return;
       if (r.rev !== l.rev) await settle(r);
     }
-    if (mine()) showDrive(driveLater ? 'differ' : changed() ? 'save' : 'ok');
+    if (mine()) showDrive(stale ? 'old' : driveLater ? 'differ' : changed() ? 'save' : 'ok');
   } catch (e) { if (mine()) showDrive('off'); }
   finally {
     driveBusy = false;
@@ -1152,6 +1163,7 @@ async function sync() {
 /* 드라이브의 번호가 이 기기가 아는 것과 다를 때 */
 async function settle(r) {
   if (!r.text) { patchLink({ rev: r.rev, hash: '' }); return; }
+  if (formOf(r.text) > FORM) { stale = true; return; }
   const h = sign(r.text);
   /* 내용이 같거나, 이 기기가 보냈는데 답만 받지 못한 것 */
   if (h === sign(pack()) || (getLink()?.sent || []).includes(h)) { patchLink({ rev: r.rev, hash: h, sent: [] }); return; }
@@ -1197,7 +1209,7 @@ async function connect() {
   $('drvGo').textContent = '연결하는 중';
   try {
     await callDrive(`${url}?rev=0`);
-    driveLater = false;
+    driveLater = stale = false;
     /* 이 기기에 학급이 없으면 드라이브의 것을 그대로 가져온다 */
     setLink({ url, rev: 0, hash: db.classes.length ? '' : sign(pack()), sent: [] });
     typing = false;
@@ -1576,8 +1588,9 @@ function onlyField(text, has, set, lock) {
     const r = readNos(i.value), bad = !r ? '후보 번호는 1, 3, 5-10처럼 입력해 주세요.' : r.nos.length && !r.nos.some(n => has.includes(n)) ? '뽑을 대상에 없는 번호입니다.' : '';
     if (bad) { toast(bad); held = false; render(); return; }
     const none = r.nos.filter(n => !has.includes(n));
-    if (none.length) toast(`없는 번호는 빼고 뽑습니다: ${none.join(', ')}`);
-    set(fitOnly(r.text, has));
+    const note = none.length ? `없는 번호는 빼고 뽑습니다: ${none.join(', ')}` : '';
+    if (note) toast(note);
+    set(fitOnly(r.text, has), note);
   };
   return el('label', { className: 'only' }, '후보 번호 (비워 두면 모두)', i);
 }
@@ -2123,10 +2136,25 @@ function soloData(c) {
   const rest = all.filter(x => !d.order.includes(x)), no = x => free ? x : stu(c, x).no;
   return { free, d, all, rest, no, left: onlyIn(d.only, rest, no), text: x => free ? x + '번' : label(stu(c, x)), title: free ? '번호 뽑기' : resTitle(c, 'solo') };
 }
+/* 조건을 바꿔 제비뽑기 결과나 뽑은 기록이 지워졌으면 알리고, 그 직후에만 되돌리기를 보인다. fn이 돌려준 글은 함께 알린다 */
+function soloBack(done, fn) {
+  const { free, d } = soloData(cur()), id = free ? '' : cur().id, old = copyOf(d);
+  let note;
+  done(() => { note = fn(); });
+  const now = soloData(cur()).d, lost = old.order.length - now.order.length, lots = old.lots?.ids.length && !now.lots?.ids.length;
+  const msg = [lots && '제비뽑기 결과를 지웠습니다.', lost > 0 && `뽑은 기록에서 ${lost}명을 뺐습니다.`, note].filter(Boolean).join(' ');
+  if (!lots && lost <= 0) { if (note) toast(note); return; }
+  toast(msg, () => {
+    const c = cur();
+    if (soloData(c).free !== free || (!free && c.id !== id)) return;
+    done(() => { if (free) db.free = old; else c.draw.solo = old; });
+    toast('되돌렸습니다.');
+  });
+}
 /* 당첨 제비뽑기. 번호 뽑기와 기록도 후보도 따로 둔다. 조건을 바꾸면 전에 뽑은 제비는 지운다 */
 function lotPage(c, bar, done) {
   const { free, d, all, no, text } = soloData(c), l = d.lots ||= fixLots({}, all, all.map(no)), n = l.ids.length, seen = l.open.length;
-  const lots = () => soloData(c).d.lots, clear = v => done(() => Object.assign(lots(), { ids: [], hit: [], open: [] }, v));
+  const lots = () => soloData(c).d.lots, clear = (v, note) => soloBack(done, () => { Object.assign(lots(), { ids: [], hit: [], open: [] }, v); return note; });
   const win = keyed(el('input', { type: 'number', inputMode: 'numeric', value: l.win }), 'win');
   win.onchange = () => { if (okNo(Number(win.value))) clear({ win: Number(win.value) }); else { win.value = l.win; toast('당첨 수는 1부터 99까지의 숫자로 입력해 주세요.'); } };
   /* 누르는 순간의 자료로 뽑는다 */
@@ -2136,7 +2164,7 @@ function lotPage(c, bar, done) {
     if (d.lots.win > ids.length) { toast(`당첨 수(${d.lots.win}명)가 후보 수(${ids.length}명)보다 많습니다.`); return; }
     done(() => Object.assign(d.lots, { ids: [...ids], hit: shuffle(ids).slice(0, d.lots.win), open: [] }));
   };
-  if (all.length) bar.append(el('label', { className: 'win' }, '당첨 수', win), onlyField(l.only, all.map(no), v => clear({ only: v })), keyed(btn(n ? '다시 뽑기' : '제비 만들기', once(deal), n ? '' : 'main'), 'deal'));
+  if (all.length) bar.append(el('label', { className: 'win' }, '당첨 수', win), onlyField(l.only, all.map(no), (v, note) => clear({ only: v }, note)), keyed(btn(n ? '다시 뽑기' : '제비 만들기', once(deal), n ? '' : 'main'), 'deal'));
   const got = l.open.filter(x => l.hit.includes(x)).length, tools = row(...(free ? [] : showOpts()));
   if (n) tools.append(keyed(btn('뽑기 기록 초기화', async () => {
     if (await openDialog({ title: '뽑기 기록 초기화', body: '제비뽑기 결과를 지울까요?\n당첨 수와 후보 번호는 그대로 둡니다.', ok: '초기화' })) done(() => Object.assign(soloData(cur()).d.lots, { ids: [], hit: [], open: [] }));
@@ -2170,11 +2198,11 @@ function soloPage(c) {
     toast('순서를 한 번에 뽑았습니다.', () => { done(() => Object.assign(soloData(cur()).d, { order: old.order, cur: old.cur })); toast('되돌렸습니다.'); });
   };
   /* 인원수나 결번을 바꾸면 없어진 번호를 후보에서도 빼고 알린다. 제비는 다시 뽑는다 */
-  const change = v => done(() => {
+  const change = v => soloBack(done, () => {
     const was = soloData(c).d, lot = was.lots || {}, now = { ...was, ...v, lots: { ...lot, ids: [] } };
     if (free) db.free = fixFree(now); else { c.draw.solo = now; fix(c); }
     const { all, no } = soloData(c), has = all.map(no), old = readNos(soloWay === 'lot' ? lot.only : was.only), none = old ? old.nos.filter(n => !has.includes(n)) : [];
-    if (none.length) toast(none.length === old.nos.length ? '후보가 모두 없는 번호여서 후보 번호를 비웠습니다.' : `후보에서 없는 번호를 뺐습니다: ${none.join(', ')}`);
+    return !none.length ? '' : none.length === old.nos.length ? '후보가 모두 없는 번호여서 후보 번호를 비웠습니다.' : `후보에서 없는 번호를 뺐습니다: ${none.join(', ')}`;
   });
   const bar = row(choice('뽑기 방법', soloWay, [['no', '번호 뽑기'], ['lot', '제비뽑기']], v => { soloWay = v; render(); }, 'way'), choice('뽑을 대상', free ? 'f' : 'r', [...(c ? [['r', c.cls]] : []), ['f', '직접 입력']], v => done(() => { db.free.on = v === 'f'; }), 'src'));
   const g = keyed(el('input', { value: d.gone, placeholder: '예: 3, 17', autocomplete: 'off', maxLength: 200 }), 'fg');
@@ -2343,7 +2371,7 @@ function tablePapers(c, k, land) {
     });
     y += h;
   };
-  const head = () => { p.g.fillStyle = '#e8eef2'; p.g.fillRect(p.left, y, width, headH()); p.g.fillStyle = '#111'; line([[K.pick], [K.desc], ['인원'], ['학생']], headH(), true); };
+  const head = () => { p.g.fillStyle = '#eef0f4'; p.g.fillRect(p.left, y, width, headH()); p.g.fillStyle = '#111'; line([[K.pick], [K.desc], ['인원'], ['학생']], headH(), true); };
   head();
   for (const r of rows) {
     if (y + r.h > p.bottom && y > p.top + headH() + 1) { p = newPage(title, land); papers.push(p.cv); y = p.top; head(); }
@@ -2453,7 +2481,11 @@ $('addForm').onsubmit = e => {
   $('addName').focus();
 };
 /* 같은 프로그램을 두 창에 열었을 때 서로 덮어쓰지 않게 최신 자료로 맞춘다 */
-addEventListener('storage', e => { if (e.key === KEY) { dropUndo(); load(); render(); } if (e.key === LINK) showDrive(); });
+/* 자료는 바로 맞추고, 창이 떠 있거나 적는 중이면 화면은 끝난 뒤에 다시 그려 적던 글을 지우지 않는다 */
+let otherWait = false;
+const showOther = () => { otherWait = !idle(); if (!otherWait) render(); };
+setInterval(() => { if (otherWait) showOther(); }, 500);
+addEventListener('storage', e => { if (e.key === KEY) { dropUndo(); load(); showOther(); } if (e.key === LINK) showDrive(); });
 $('drvOff').onsubmit = e => { e.preventDefault(); connect(); };
 $('drvHow').onclick = driveHow;
 $('drv').onclick = $('drvNow').onclick = () => { driveLater = false; sync(); };
