@@ -525,7 +525,14 @@ function load() {
   if (!main && !copy) { driveFirst(); return; }
   for (const text of [main, copy]) {
     if (!text) continue;
-    try { db = checkDb(JSON.parse(text)); } catch (e) { continue; }
+    let same;
+    try {
+      const raw = JSON.parse(text);
+      /* 프로그램이 바뀌어 저장하는 모양만 달라진 것은 고친 것으로 치지 않는다. 그러지 않으면 드라이브와 다르다고 잘못 묻는다 */
+      same = getLink()?.hash === sign(JSON.stringify({ classes: raw.classes, free: raw.free }));
+      db = checkDb(raw);
+    } catch (e) { continue; }
+    if (same) patchLink({ hash: sign(pack()) });
     if (text !== main) { save(); toast('저장된 자료에 문제가 있어 사본에서 되살렸습니다.'); }
     return;
   }
