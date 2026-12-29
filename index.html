@@ -12,6 +12,8 @@
 body{margin:0;background:#f5f7f9;color:var(--ink);font:17px/1.55 "Malgun Gothic","Noto Sans KR",sans-serif;word-break:keep-all}
 button,input,select{font:inherit;color:inherit;min-height:44px;border:1.5px solid var(--line);border-radius:8px;background:#fff;padding:6px 12px}
 /* 손가락으로 누르면 눌린 색이 남으므로, 올려놓을 때의 색은 마우스에만 쓴다 */
+/* 칸 안의 예시 문구: 적은 값과 헷갈리지 않게 연하게 */
+::placeholder{color:#a8b1bd;opacity:1}
 button{cursor:pointer;touch-action:manipulation}
 @media(hover:hover){button:hover{background:var(--soft)}}
 button.main{background:var(--main);border-color:var(--main);color:#fff;font-weight:700}
