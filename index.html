@@ -12,10 +12,10 @@
 *{box-sizing:border-box}
 body{margin:0;background:#f4f6fa;color:var(--ink);font:17px/1.55 "Malgun Gothic","Noto Sans KR",sans-serif;word-break:keep-all}
 button,input,select{font:inherit;color:inherit;min-height:44px;border:1.5px solid var(--line);border-radius:4px;background:#fff;padding:6px 12px}
-/* 손가락으로 누르면 눌린 색이 남으므로, 올려놓을 때의 색은 마우스에만 쓴다 */
 /* 칸 안의 예시 문구: 적은 값과 헷갈리지 않게 연하게 */
 ::placeholder{color:#a8b1bd;opacity:1}
 button{cursor:pointer;touch-action:manipulation}
+/* 손가락으로 누르면 눌린 색이 남으므로, 올려놓을 때의 색은 마우스에만 쓴다 */
 @media(hover:hover){button:hover{background:var(--soft)}}
 button.main{background:var(--main);border-color:var(--main);color:#fff;font-weight:700}
 @media(hover:hover){button.main:hover{background:#1a4cb5}}
@@ -57,7 +57,6 @@ section{background:#fff;border:1.5px solid var(--line);border-radius:6px;padding
 label{display:block;color:var(--sub);font-size:15px}
 label>input,label>select{display:block;width:100%;margin-top:3px;color:var(--ink);font-size:17px}
 .fields{display:grid;gap:12px}
-.two{display:grid;grid-template-columns:1fr 1fr;gap:12px}
 .cap{color:var(--sub);font-size:15px;margin-bottom:3px}
 .seg{display:inline-flex}
 .seg button{white-space:nowrap;border-radius:0;position:relative}
@@ -198,8 +197,7 @@ main.start{grid-template-columns:minmax(0,1fr)}
 .start .side{order:1;width:min(560px,100%);margin:0 auto}
 .acts{justify-content:center;margin-top:18px;border-top:1.5px solid var(--line);padding-top:16px}
 /* 긴 이름이 뽑혀 두 줄이 되어도 단추 높이 안에 들어가 자리표가 밀리지 않게 한다 */
-.say{flex:1 1 240px;min-width:0;margin:-3px 0;line-height:1.25}
-.say{display:grid;align-items:center}
+.say{flex:1 1 240px;min-width:0;margin:-3px 0;line-height:1.25;display:grid;align-items:center}
 .say>span{grid-area:1/1}
 .say .dash{display:block;padding-left:.75em;text-indent:-.75em}
 .say.duo{margin:4px 0;line-height:1.45}
@@ -229,16 +227,12 @@ main.start{grid-template-columns:minmax(0,1fr)}
 .head h2{margin:0;flex:1;text-align:center}
 .end{margin-left:auto}
 .res>.bar{margin-bottom:12px}
-#page>.bar{justify-content:flex-end}
 .lanes{display:grid;gap:16px;align-items:start}
 .lanes.two{grid-template-columns:minmax(0,1fr) minmax(150px,220px)}
 .rows{display:grid;gap:10px}
-.rows .card{grid-template-columns:minmax(0,1fr) minmax(0,1.7fr);gap:6px 16px;align-items:center;min-height:70px;padding:10px 14px}
-.rows .card h3{grid-column:1}
-.rows .card p{grid-column:1}
-.rows .card .chips{grid-column:2;grid-row:1/span 2}
-.rows .card{position:relative}
-.rows .card .chips{position:relative;z-index:1;pointer-events:none}
+.rows .card{grid-template-columns:minmax(0,1fr) minmax(0,1.7fr);gap:6px 16px;align-items:center;min-height:70px;padding:10px 14px;position:relative}
+.rows .card h3,.rows .card p{grid-column:1}
+.rows .card .chips{grid-column:2;grid-row:1/span 2;position:relative;z-index:1;pointer-events:none}
 .rows .card .chips button{pointer-events:auto}
 .cover{position:absolute;inset:0;width:100%;min-height:0;border:0;border-radius:9px;background:none}
 @media(hover:hover){.cover:hover{background:rgba(31,90,214,.12)}}
@@ -627,6 +621,8 @@ function renderList() {
   const c = cur();
   renderCount();
   $('list').replaceChildren(...c.students.map(s => {
+    /* 적는 동안 다른 창에서 저장하면 자료가 새로 읽히므로, 고칠 때마다 지금 것을 찾는다 */
+    const live = () => stu(cur(), s.id);
     const no = el('input', { type: 'number', inputMode: 'numeric', value: s.no, ariaLabel: `${s.name} 번호` });
     const name = el('input', { value: s.name, maxLength: 30, autocomplete: 'off', ariaLabel: `${s.no}번 이름` });
     no.dataset.k = s.id + 'n';
@@ -634,18 +630,19 @@ function renderList() {
     no.onchange = () => {
       const n = Number(no.value), msg = noProblem(n, s.id);
       $('stErr').textContent = msg;
-      if (msg) { no.value = s.no; return; }
-      s.no = n;
-      sortSt(c.students);
+      const now = live();
+      if (msg || !now) { no.value = s.no; return; }
+      now.no = n;
+      sortSt(cur().students);
       save();
       /* 순서가 바뀌므로 다시 그린다. 단추를 누르는 중이면 뗀 뒤에 */
       setTimeout(() => { if (held) late = true; else refocus(renderList); });
     };
     name.onchange = () => {
-      const v = cleanText(name.value);
+      const v = cleanText(name.value), now = live();
       $('stErr').textContent = v ? '' : '이름을 비워 둘 수 없습니다. 학생을 빼려면 [삭제]를 누르세요.';
-      if (v) { s.name = v; save(); }
-      name.value = s.name;
+      if (v && now) { now.name = v; save(); }
+      name.value = now?.name ?? s.name;
     };
     const del = el('button', { textContent: '삭제', ariaLabel: `${s.no}번 ${s.name} 삭제` });
     del.onclick = async () => {
@@ -1408,7 +1405,6 @@ function shuffle(list) {
   for (let i = a.length - 1; i > 0; i--) { const j = rnd(i + 1);[a[i], a[j]] = [a[j], a[i]]; }
   return a;
 }
-/* 아직 배정하지 않은 학생만 무작위로 배정. all이면 고정한 자리를 뺀 전체를 다시 섞는다 */
 /* 금지한 자리 때문에 남은 학생이 앉을 곳이 없을 때 */
 const noSeat = (c, k) => k === 'seat' && unplaced(c, k).length && !freeSeats(c).length ? '남은 자리가 없습니다. 금지한 자리를 풀면 앉힐 수 있습니다.' : '';
 /* 자동으로 앉힐 자리 n개. way 쪽 세로줄의 맨 앞에서 뒤로, 다음 줄로 가는 차례로 돌려준다.
@@ -1419,10 +1415,11 @@ function seatsToFill(c, way, n) {
   const lastLine = !c.seat.pair && rows * c.seat.cols - offOf(c).length - c.students.length < rows;
   return freeSeats(c).map(p => p.split(',').map(Number)).sort(lastLine ? byLine : byRow).slice(0, n).sort(byLine).map(p => p.join(','));
 }
+/* 아직 배정하지 않은 학생만 무작위로 배정. all이면 고정한 자리를 뺀 전체를 다시 섞는다 */
 function randomFill(c, k, all) {
   if (all) for (const s of c.students) if (!(k === 'seat' && isFixed(c, s.id))) setPlace(c, k, s.id, '');
   const who = shuffle(unplaced(c, k).map(s => s.id));
-  const slots = k === 'seat' ? seatsToFill(c, 'window', who.length) 
+  const slots = k === 'seat' ? seatsToFill(c, 'window', who.length)
     /* 설정 인원이 많으면 곳마다 한 명씩은 두고, 정한 인원에 비례해 고르게 채운다 */
     : shuffle(c[k].items.flatMap(i => { const have = inItem(c, k, i.id).length; return Array.from({ length: i.n - have }, (_, j) => [i.id, have + j ? (have + j + .5) / i.n : 0]); })).sort((a, b) => a[1] - b[1]).map(x => x[0]);
   who.forEach((id, i) => { if (slots[i]) setPlace(c, k, id, slots[i]); });
@@ -1624,15 +1621,15 @@ function onlyField(text, has, set, lock) {
   return el('label', { className: 'only' }, '후보 번호 (비워 두면 모두)', i);
 }
 function methodBody(c, k, now) {
-  const stop = blocked(c, k), seat = k === 'seat', word = '배정';
+  const stop = blocked(c, k), seat = k === 'seat';
   const note = t => el('p', { className: 'note', textContent: t });
   if (stop) return [note(stop)];
   const left = unplaced(c, k).length, movable = c.students.some(s => placeOf(c, k, s.id) && !(seat && isFixed(c, s.id)));
   if (now === 'pick' && left) return [row(onlyField(c.draw[k].only, c.students.map(s => s.no), v => act(x => { x.draw[k].only = v; }), c.draw[k].queue.length),
     note(c.draw[k].queue.length ? '뽑아 둔 순서가 끝나면 후보 번호를 바꿀 수 있습니다.' : `번호를 뽑으면 그 학생이 ${josa(KIND[k].pick, '을', '를')} 선택합니다.`))];
-  if (now === 'pick') return [note(`모두 ${word}되어 있습니다. 학생이 새로 선택하게 하려면 [모두 비우기]를 먼저 누르세요.`)];
+  if (now === 'pick') return [note('모두 배정되어 있습니다. 학생이 새로 선택하게 하려면 [모두 비우기]를 먼저 누르세요.')];
   if (!left && !movable) return [note('모든 학생의 자리가 고정되어 있습니다.')];
-  const run = fn => () => { sel = ''; fixing = banning = false; if (movable) actBack(k, `${josa(word, '을', '를')} 바꿨습니다.`, fn); else act(fn); };
+  const run = fn => () => { sel = ''; fixing = banning = false; if (movable) actBack(k, '배정을 바꿨습니다.', fn); else act(fn); };
   if (now === 'order') return [row(
     choice('앉는 순서', orderWay, [['window', '창문부터'], ['door', '앞문부터']], v => { orderWay = v; render(); }, 'way'),
     keyed(btn('번호순으로 배정', async () => {
@@ -1640,7 +1637,7 @@ function methodBody(c, k, now) {
       run(x => orderFill(x, orderWay))();
     }, 'main'), 'order'), note(ORDER[orderWay]))];
   return [row(
-    left && !noSeat(c, k) ? keyed(btn(movable ? `남은 학생 ${left}명 ${word}` : `무작위로 ${word}`, run(x => randomFill(x, k)), 'main'), 'rand') : '',
+    left && !noSeat(c, k) ? keyed(btn(movable ? `남은 학생 ${left}명 배정` : '무작위로 배정', run(x => randomFill(x, k)), 'main'), 'rand') : '',
     movable ? keyed(btn('전체 다시 섞기', async () => {
       if (await openDialog({ title: '전체 다시 섞기', body: seat ? '고정한 자리만 두고 모두 다시 섞을까요?' : '지금 배정을 지우고 모두 다시 섞을까요?', ok: '다시 섞기' })) run(x => randomFill(x, k, true))();
     }), 'again') : '')];
@@ -1664,7 +1661,8 @@ function lockMsg(c, k, ...who) {
   if (f) toast(`${full(stu(c, f))} 학생의 자리는 고정되어 있습니다. 먼저 고정을 풀어 주세요.`);
   return !!f;
 }
-function tapStudent(c, k, id) {
+function tapStudent(k, id) {
+  const c = cur();
   /* 자리를 빠르게 두 번 눌러 방금 앉은 학생이 옮길 학생으로 골라지지 않게 한다 */
   if (banning || Date.now() - lastPick < tapGap) return;
   if (curPick(c, k)) { toast(`뽑힌 학생이 ${josa(KIND[k].pick, '을', '를')} 선택하거나 보류한 뒤에 옮길 수 있습니다.`); return; }
@@ -1759,7 +1757,7 @@ function leftBox(c, k) {
   if (!left.length) return '';
   const now = curPick(c, k), box = el('div', { className: 'left' }, el('h3', { textContent: '학생 명단' }), el('p', { textContent: `아직 배정되지 않은 학생 ${left.length}명` + (noSeat(c, k) && ` · ${noSeat(c, k)}`) }),
     el('div', { className: 'chips' }, ...left.map(s => {
-      const b = keyed(btn(label(s), () => tapStudent(c, k, s.id), sel === s.id ? 'sel' : ''), 'c' + s.id);
+      const b = keyed(btn(label(s), () => tapStudent(k, s.id), sel === s.id ? 'sel' : ''), 'c' + s.id);
       if (!now || now === s.id || c.draw[k].order.includes(s.id)) b.dataset.drag = s.id;
       return b;
     })));
@@ -1797,24 +1795,23 @@ function tagFields(c, t, free, onchange) {
 }
 
 /* ───────── 배정 저장하기와 불러오기 ───────── */
-const keepWord = () => '배정';
 const copyOf = v => JSON.parse(JSON.stringify(v));
 const keptOf = (c, k) => c.saved.filter(s => s.k === k);
-const keptBtn = (c, k) => keptOf(c, k).length ? keyed(btn(`저장한 ${keepWord(k)} ${keptOf(c, k).length}개`, () => keptList(k)), 'kept') : '';
-const keepBtns = (c, k) => [c.students.some(s => placeOf(c, k, s.id)) ? keyed(btn(`지금 ${keepWord(k)} 저장`, () => keepNow(k)), 'keep') : '', keptBtn(c, k)];
+const keptBtn = (c, k) => keptOf(c, k).length ? keyed(btn(`저장한 배정 ${keptOf(c, k).length}개`, () => keptList(k)), 'kept') : '';
+const keepBtns = (c, k) => [c.students.some(s => placeOf(c, k, s.id)) ? keyed(btn('지금 배정 저장', () => keepNow(k)), 'keep') : '', keptBtn(c, k)];
 async function keepNow(k) {
   const t = fixTag(stamp), f = tagFields(cur(), t, false, () => {});
-  if (!await openDialog({ title: `지금 ${keepWord(k)} 저장`, body: ['나중에 찾기 쉽게 표기할 것을 선택하세요.', el('div', { className: 'bar' }, ...f.picks, f.memo)], ok: '저장' }) || !cur()) return;
+  if (!await openDialog({ title: '지금 배정 저장', body: ['나중에 찾기 쉽게 표기할 것을 선택하세요.', el('div', { className: 'bar' }, ...f.picks, f.memo)], ok: '저장' }) || !cur()) return;
   const d = new Date(), p = n => String(n).padStart(2, '0');
   Object.assign(stamp, t);
   act(c => { c.saved.unshift({ id: newId(), k, at: `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`, tag: t, data: copyOf(c[k]) }); });
-  toast(`지금 ${josa(keepWord(k), '을', '를')} 저장했습니다. [저장한 ${keepWord(k)}]에서 다시 불러올 수 있습니다.`);
+  toast('지금 배정을 저장했습니다. [저장한 배정]에서 다시 불러올 수 있습니다.');
 }
 function keptList(k) {
-  const list = el('div', { className: 'kept' }), word = keepWord(k), name = s => tagText(cur(), s.tag) || '표기 없음';
+  const list = el('div', { className: 'kept' }), name = s => tagText(cur(), s.tag) || '표기 없음';
   const draw = () => list.replaceChildren(...keptOf(cur(), k).map(s => el('div', {}, el('span', {}, el('b', { textContent: name(s) }), el('small', { textContent: s.at + ' 저장' })),
     btn('불러오기', async () => {
-      if (!await openDialog({ title: `저장한 ${word} 불러오기`, body: [name(s), `지금 ${josa(word, '과', '와')} 뽑기 기록은 사라지고 저장한 때로 돌아갑니다. 지금 것을 남기려면 먼저 저장하세요.`], ok: '불러오기' })) return;
+      if (!await openDialog({ title: '저장한 배정 불러오기', body: [name(s), '지금 배정과 뽑기 기록은 사라지고 저장한 때로 돌아갑니다. 지금 것을 남기려면 먼저 저장하세요.'], ok: '불러오기' })) return;
       sel = '';
       fixing = banning = false;
       act(c => { c[k] = copyOf(s.data); c.draw[k] = { only: c.draw[k].only }; });
@@ -1823,15 +1820,15 @@ function keptList(k) {
       list.closest('dialog').finish(null);
       render();
       const left = unplaced(cur(), k).length;
-      toast(`저장한 ${josa(word, '을', '를')} 불러왔습니다.` + (left ? ` 배정되지 않은 학생이 ${left}명 있습니다.` : ''));
+      toast('저장한 배정을 불러왔습니다.' + (left ? ` 배정되지 않은 학생이 ${left}명 있습니다.` : ''));
     }),
     btn('지우기', async () => {
-      if (!await openDialog({ title: `저장한 ${word} 지우기`, body: [name(s), '지우면 되돌릴 수 없습니다.'], ok: '지우기' })) return;
+      if (!await openDialog({ title: '저장한 배정 지우기', body: [name(s), '지우면 되돌릴 수 없습니다.'], ok: '지우기' })) return;
       act(c => { c.saved = c.saved.filter(x => x.id !== s.id); });
       if (keptOf(cur(), k).length) draw(); else list.closest('dialog').finish(null);
     }))));
   draw();
-  openDialog({ title: `저장한 ${word}`, body: list, ok: '닫기', cancel: '' });
+  openDialog({ title: '저장한 배정', body: list, ok: '닫기', cancel: '' });
 }
 const resHead = (title, right) => el('div', { className: 'head' }, el('h2', { textContent: title }), right);
 function work(c, k, tools, ...inner) {
@@ -2027,7 +2024,7 @@ function seatPage(c) {
     const p = r + ',' + n, id = who[p], s = id && stu(c, id);
     let b;
     if (s) {
-      b = btn('', () => banning ? banSeat(p) : now ? toast('이미 선택된 자리입니다.') : tapStudent(c, 'seat', id), 'seat' + (isFixed(c, id) ? ' fixed' : '') + (sel === id ? ' sel' : ''));
+      b = btn('', () => banning ? banSeat(p) : now ? toast('이미 선택된 자리입니다.') : tapStudent('seat', id), 'seat' + (isFixed(c, id) ? ' fixed' : '') + (sel === id ? ' sel' : ''));
       b.ariaLabel = full(s) + (isFixed(c, id) ? ' 고정한 자리' : '');
       if (db.opts.no) b.append(el(db.opts.name ? 'small' : 'span', { textContent: s.no }));
       /* 네 글자부터는 글자를 줄여 이름이 중간에 끊기지 않게 한다 */
@@ -2072,7 +2069,7 @@ function boardPage(c, k) {
     box(`1. ${K.pick} 설정`, row(keyed(btn(`${K.pick} 고치기`, to('set')), 's1')), sum), methodBox(c, k));
   const now = curPick(c, k);
   const chip = (s, more) => {
-    const b = keyed(btn(label(s), () => tapStudent(c, k, s.id), sel === s.id ? 'sel' : '', more), 'c' + s.id);
+    const b = keyed(btn(label(s), () => tapStudent(k, s.id), sel === s.id ? 'sel' : '', more), 'c' + s.id);
     if (!now || now === s.id || c[k].to[s.id] || c.draw[k].order.includes(s.id)) b.dataset.drag = s.id;
     return b;
   };
@@ -2100,8 +2097,8 @@ function setBox(c, k, finish) {
   const inputs = i => [el('input', { value: i.name, maxLength: 20, autocomplete: 'off' }), el('input', { value: i.desc, maxLength: 60, autocomplete: 'off' }), el('input', { type: 'number', inputMode: 'numeric', value: i.n })];
   const nMsg = n => okNo(n) ? '' : '인원은 1부터 99까지의 숫자로 입력해 주세요.';
   const rows = c[k].items.map(i0 => {
-    /* 저장할 때 자료를 새로 정리하므로, 고칠 때마다 지금 것을 찾는다 */
-    const i = { ...i0 }, set = (p, v) => { i[p] = v; c[k].items.find(x => x.id === i.id)[p] = v; save(); };
+    /* 저장하거나 다른 창에서 고치면 자료가 새로 만들어지므로, 고칠 때마다 지금 것을 찾는다 */
+    const i = { ...i0 }, set = (p, v) => { const now = cur()?.[k].items.find(x => x.id === i.id); i[p] = v; if (now) now[p] = v; save(); };
     const [name, desc, n] = inputs(i);
     [[name, 'name', K.pick], [desc, 'desc', K.desc], [n, 'n', '인원']].forEach(([e, p, t]) => { keyed(e, i.id + p); e.ariaLabel = `${i.name} ${t}`; });
     desc.className = 'd';
@@ -2113,12 +2110,12 @@ function setBox(c, k, finish) {
     };
     desc.onchange = () => { desc.value = cleanText(desc.value); set('desc', desc.value); };
     n.onchange = () => {
-      const v = Number(n.value), have = inItem(c, k, i.id).length;
+      const v = Number(n.value), have = inItem(again(c) || c, k, i.id).length;
       const m = nMsg(v) || (v < have ? `이미 ${have}명이 배정되어 있습니다. 배정한 학생을 먼저 옮기거나 빼 주세요.` : '');
       err.textContent = m;
       if (m) { n.value = i.n; return; }
       set('n', v);
-      showSum();
+      if (cur()) showSum();
     };
     return el('div', { className: 'item' }, name, desc, n, btn('삭제', async () => {
       const have = inItem(c, k, i.id).length;
@@ -2128,7 +2125,7 @@ function setBox(c, k, finish) {
   /* 줄을 다시 그리지 않고 합계만 고쳐, 입력하던 칸을 그대로 둔다 */
   const sum = el('p', { ariaLive: 'polite' }), add = el('button', { textContent: '추가' }), fin = keyed(btn('', finish), 's2');
   const showSum = () => {
-    const m = blocked(c, k), d = gap(c, k), some = c[k].items.length;
+    const c = cur(), m = blocked(c, k), d = gap(c, k), some = c[k].items.length;
     sum.className = 'sum' + (m && some ? ' bad' : '');
     sum.textContent = `설정 인원 ${d + c.students.length}명 · 학생 ${c.students.length}명` + (!some ? '' : !c.students.length ? ` - ${m}` : d ? (d < 0 ? ` - ${-d}명 더 필요합니다` : ` - ${d}명 여유`) : ' - 인원이 맞습니다');
     /* 인원이 맞기 전에는 [추가], 맞으면 마치기가 진한 단추 */
@@ -2183,7 +2180,7 @@ function soloBack(done, fn) {
 /* 당첨 제비뽑기. 번호 뽑기와 기록도 후보도 따로 둔다. 조건을 바꾸면 전에 뽑은 제비는 지운다 */
 function lotPage(c, bar, done) {
   const { free, d, all, no, text } = soloData(c), l = d.lots ||= fixLots({}, all, all.map(no)), n = l.ids.length, seen = l.open.length;
-  const lots = () => soloData(c).d.lots, clear = (v, note) => soloBack(done, () => { Object.assign(lots(), { ids: [], hit: [], open: [] }, v); return note; });
+  const lots = () => soloData(cur()).d.lots, clear = (v, note) => soloBack(done, () => { Object.assign(lots(), { ids: [], hit: [], open: [] }, v); return note; });
   const win = keyed(el('input', { type: 'number', inputMode: 'numeric', value: l.win }), 'win');
   win.onchange = () => { if (okNo(Number(win.value))) clear({ win: Number(win.value) }); else { win.value = l.win; toast('당첨 수는 1부터 99까지의 숫자로 입력해 주세요.'); } };
   /* 누르는 순간의 자료로 뽑는다 */
@@ -2218,17 +2215,18 @@ let soloWay = 'no';
 function soloPage(c) {
   const { free, d, all, rest, no, left, text, title } = soloData(c);
   /* 누르는 순간의 자료로 뽑는다(후보 칸을 고치고 바로 누를 때도 맞게) */
-  const draw = every => done(() => { const { d, left } = soloData(c); if (!left.length) return; const x = every ? shuffle(left) : [left[rnd(left.length)]]; d.order.push(...x); d.cur = every ? (free ? 0 : '') : x[0]; });
-  const done = fn => { fn(); save(); render(); };
+  const draw = every => done(() => { const { d, left } = soloData(cur()); if (!left.length) return; const x = every ? shuffle(left) : [left[rnd(left.length)]]; d.order.push(...x); d.cur = every ? (free ? 0 : '') : x[0]; });
+  /* 그 사이 다른 창에서 뽑을 대상을 바꾸거나 학급을 지웠으면 고치지 않고 다시 그린다 */
+  const done = fn => { if (soloData(cur()).free === free && (free || again(c))) fn(); save(); render(); };
   /* 잘못 눌러도 앞서 뽑은 기록을 잃지 않게 한 번에 뽑은 직후에는 되돌릴 수 있다. 자료가 바뀌면 toast가 거두어진다 */
   const drawRest = () => {
-    const old = copyOf(soloData(c).d);
+    const old = copyOf(soloData(cur()).d);
     draw(true);
     toast('순서를 한 번에 뽑았습니다.', () => { done(() => Object.assign(soloData(cur()).d, { order: old.order, cur: old.cur })); toast('되돌렸습니다.'); });
   };
   /* 인원수나 결번을 바꾸면 없어진 번호를 후보에서도 빼고 알린다. 제비는 다시 뽑는다 */
   const change = v => soloBack(done, () => {
-    const was = soloData(c).d, lot = was.lots || {}, now = { ...was, ...v, lots: { ...lot, ids: [] } };
+    const c = cur(), was = soloData(c).d, lot = was.lots || {}, now = { ...was, ...v, lots: { ...lot, ids: [] } };
     if (free) db.free = fixFree(now); else { c.draw.solo = now; fix(c); }
     const { all, no } = soloData(c), has = all.map(no), old = readNos(soloWay === 'lot' ? lot.only : was.only), none = old ? old.nos.filter(n => !has.includes(n)) : [];
     return !none.length ? '' : none.length === old.nos.length ? '후보가 모두 없는 번호여서 후보 번호를 비웠습니다.' : `후보에서 없는 번호를 뺐습니다: ${none.join(', ')}`;
@@ -2247,13 +2245,13 @@ function soloPage(c) {
   }
   if (all.length) bar.append(el('label', { className: 'gone' }, '결번', g));
   if (soloWay === 'lot') return lotPage(c, bar, done);
-  if (all.length) bar.append(onlyField(d.only, all.map(no), v => done(() => { soloData(c).d.only = v; })));
+  if (all.length) bar.append(onlyField(d.only, all.map(no), v => done(() => { soloData(cur()).d.only = v; })));
   const run = el('div', { className: 'bar run' }), tools = row(...(free ? [] : showOpts()));
   if (left.length) run.append(
     keyed(btn('한 명 뽑기', once(() => draw(false)), 'main'), 'one'),
     keyed(btn(d.only ? '후보 순서 한 번에 뽑기' : d.order.length ? '남은 순서 한 번에 뽑기' : '전체 순서 한 번에 뽑기', drawRest), 'all'));
   else if (rest.length) run.append(el('p', { className: 'note', textContent: '후보를 모두 뽑았습니다.' }),
-    keyed(btn(`나머지 ${rest.length}명 이어서 뽑기`, once(() => { soloData(c).d.only = ''; draw(false); }), 'main'), 'more'));
+    keyed(btn(`나머지 ${rest.length}명 이어서 뽑기`, once(() => { soloData(cur()).d.only = ''; draw(false); }), 'main'), 'more'));
   else if (all.length) run.append(el('p', { className: 'note', textContent: '모두 뽑았습니다. 새로 뽑으려면 [뽑기 기록 초기화]를 누르세요.' }));
   if (d.order.length) tools.append(
     keyed(btn('뽑기 기록 초기화', async () => { if (await openDialog({ title: '뽑기 기록 초기화', body: '단독 뽑기 기록을 지울까요?', ok: '초기화' })) done(() => { const s = soloData(cur()); s.d.order = []; s.d.cur = s.free ? 0 : ''; }); }, 'end'), 'reset'));
