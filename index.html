@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<!-- 이 줄이 외부 전송과 외부 파일 불러오기를 막는다. 선생님이 연결한 구글 드라이브의 중계 주소(구글 앱스 스크립트)에만 보낼 수 있다. localhost는 같은 컴퓨터의 교사 도우미에서 우리 반 명렬표를 받을 때만 쓴다 -->
+<!-- 이 줄이 외부 전송과 외부 파일 불러오기를 막는다. 선생님이 연결한 구글 드라이브의 중계 주소(구글 앱스 스크립트)에만 보낼 수 있다. localhost는 같은 컴퓨터의 교사 도우미에서 명렬표를 받을 때만 쓴다 -->
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; connect-src https://script.google.com https://script.googleusercontent.com http://localhost:48631 http://localhost:48632 http://localhost:48633 http://localhost:48634 http://localhost:48635 http://localhost:48636 http://localhost:48637 http://localhost:48638 http://localhost:48639 http://localhost:48640; form-action 'none'; base-uri 'none'">
 <title>담임 도우미</title>
 <style>
@@ -190,7 +190,7 @@ dialog .bar+.bar{margin-top:14px}
 .apart{margin:18px 0 0;padding-top:12px;border-top:1.5px solid var(--line);text-align:right}
 .apart button{font-size:15px;min-height:40px;color:var(--sub)}
 #start{text-align:center;padding:20px 0 24px}
-#start button{font-size:21px;min-height:60px;padding:8px 28px}
+#start button{font-size:21px;min-height:60px;padding:8px 28px;margin:4px 2px}
 #goNext{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:center;margin-top:16px;border-top:1.5px solid var(--line);padding-top:16px}
 #goNext p{margin:0 8px 0 0}
 #goNext button{border-color:var(--main);color:var(--main);font-weight:700}
@@ -341,13 +341,13 @@ main.start{grid-template-columns:minmax(0,1fr)}
   <section id="roster">
     <h2>학생 명렬표</h2>
     <p class="count" id="count" aria-live="polite"></p>
-    <div id="start"><button type="button" class="main" id="xls2">엑셀 명렬표 불러오기</button><p class="note">또는 한 명씩 입력하세요.</p></div>
+    <div id="start"><button type="button" class="main" id="tw3" hidden></button> <button type="button" class="main" id="xls2">엑셀 명렬표 불러오기</button><p class="note">또는 한 명씩 입력하세요.</p></div>
     <form class="row" id="addForm">
       <label>번호<input id="addNo" type="number" inputmode="numeric"></label>
       <label style="flex:1 1 160px">이름<input id="addName" maxlength="30" autocomplete="off"></label>
       <button id="addSt">학생 추가</button>
       <button type="button" id="xls">엑셀 불러오기</button>
-      <button type="button" id="tw1" hidden>교사 도우미에서 불러오기</button>
+      <button type="button" id="tw1" hidden></button>
     </form>
     <p class="err" id="stErr" role="alert"></p>
     <div id="list"></div>
@@ -356,7 +356,7 @@ main.start{grid-template-columns:minmax(0,1fr)}
   <section id="none" class="empty">
     <h2>먼저 학급을 만들어 주세요</h2>
     <p><button class="main" id="first">새 학급 만들기</button></p>
-    <p><button id="tw2" hidden>교사 도우미에서 불러오기</button></p>
+    <p><button id="tw2" hidden>담당 학급 명렬표 자동 입력</button></p>
     <p><button id="demo2">연습용 학급 열기</button></p>
     <p class="note">가상 학생 30명으로 모든 기능을 써 볼 수 있습니다.</p>
   </section>
@@ -615,6 +615,12 @@ function renderCount() {
   const none = !c.students.length;
   $('start').hidden = !none;
   $('xls').hidden = $('goNext').hidden = none;
+  /* 교사 도우미로 열었고 학급 이름이 '3-9' 꼴일 때만 보인다. 비어 있으면 가운데에 크게 */
+  const k = TW ? twCls(c) : '';
+  $('tw1').hidden = !k || none;
+  $('tw3').hidden = !k;
+  $('tw1').textContent = $('tw3').textContent = k + ' 명렬표 자동 입력';
+  $('xls2').classList.toggle('main', !k);
   $('addNo').value = Math.max(0, ...c.students.map(s => s.no)) + 1;
 }
 function renderList() {
@@ -922,7 +928,7 @@ async function importXlsx(file) {
 }
 
 /* ───────── 교사 도우미의 명렬표 ───────── */
-/* 교사 도우미의 [담임 도우미]로 열면 주소 끝에 받아 갈 곳과 열쇠(#tw=포트.열쇠)가 붙는다. 우리 반의 번호와 이름만 오며, 이쪽에서 보내는 것은 없다 */
+/* 교사 도우미의 [담임 도우미]로 열면 주소 끝에 받아 갈 곳과 열쇠(#tw=포트.열쇠)가 붙는다. 저절로 오는 것은 담당 학급뿐이고, 단추를 누르면 보고 있는 학급의 것이 온다. 번호와 이름만 오며, 이쪽에서는 학급 이름만 보낸다 */
 const TW = location.protocol === 'file:' ? /^#tw=(\d+)\.([0-9a-f]{32})(?:&|$)/.exec(location.hash) : null;
 /* 창의 기본 크기(#…ws=너비x높이). 엣지가 이미 켜져 있으면 교사 도우미가 정한 크기가 무시되어 좁게 열리므로 여기서 맞춘다. 여는 순간 한 번만 하고, 일반 탭에서는 브라우저가 무시한다 */
 function fitWindow() {
@@ -942,10 +948,11 @@ fitWindow();
 const SEEN = 'damim-roster';
 /* '2-7', '2학년 7반', '2-07'을 같은 학급으로 본다 */
 const clsKey = s => { const m = /^(\d)\s*(?:-|학년)\s*0?(\d{1,2})\s*반?$/.exec(s); return m ? `${m[1]}-${m[2]}` : s; };
-async function askRoster() {
+const twCls = c => /^\d-\d+$/.test(clsKey(c.cls)) ? clsKey(c.cls) : '';
+async function askRoster(cls = '') {
   const stop = new AbortController(), t = setTimeout(() => stop.abort(), 8000);
   try {
-    const r = await fetch(`http://localhost:${TW[1]}/roster?k=${TW[2]}`, { method: 'POST', signal: stop.signal });
+    const r = await fetch(`http://localhost:${TW[1]}/roster?k=${TW[2]}${cls && '&c=' + cls}`, { method: 'POST', signal: stop.signal });
     if (!r.ok) throw new Error('답');
     return await r.json();
   } finally { clearTimeout(t); }
@@ -985,10 +992,11 @@ async function fillRoom(show) {
   if (l?.room) { patchLink({ room: '', ...(db.classes.some(c => c.id === l.room) ? { hash: '' } : {}) }); if (changed()) soon(); }
   await takeRoster(false, show || !cur());
 }
-/* 비어 있으면 바로 채우고, 이미 있는 명렬표와 다르면 무엇이 바뀌는지 보이고 [반영]을 누를 때만 바꾼다. hand는 단추를 눌러 부른 것, show는 담당 학급을 보일 것인지 */
+/* 비어 있으면 바로 채우고, 이미 있는 명렬표와 다르면 무엇이 바뀌는지 보이고 [반영]을 누를 때만 바꾼다. hand는 단추를 눌러 부른 것(보고 있는 학급의 명렬표를 받는다. 학급 이름이 '3-9' 꼴이 아니면 담당 학급), show는 담당 학급을 보일 것인지 */
 async function takeRoster(hand, show = true) {
+  const now = hand && cur(), ask = now ? twCls(now) : '';
   let r;
-  try { r = await askRoster(); } catch (e) {
+  try { r = await askRoster(ask); } catch (e) {
     if (hand) await tell('불러오지 못했습니다', "교사 도우미와 연결이 끊겼습니다.\n교사 도우미의 [담임 도우미]를 눌러 다시 열어 주세요.");
     return;
   }
@@ -998,6 +1006,8 @@ async function takeRoster(hand, show = true) {
     if (hand) await tell('불러올 명렬표가 없습니다', '교사 도우미에 담당 학급이 없습니다.\n' + (cur() ? '학생을 직접 추가하거나 엑셀 명렬표를 불러와 주세요.' : '[새 학급 만들기]로 학급을 만든 뒤 학생을 직접 추가하거나 엑셀 명렬표를 불러와 주세요.'));
     return;
   }
+  if (ask && v.cls === ask && v.year !== now.year) { await tell('학년도가 다릅니다', `교사 도우미에는 ${v.year}학년도 명렬표만 있습니다.`); return; }
+  if (ask && !list.length && r.has) { await tell('불러올 명렬표가 없습니다', `교사 도우미의 명렬표에 ${ask} 학생이 없습니다.\n학급 이름을 확인해 주세요.`); return; }
   if (!list.length || clsProblem(v, '') && !roomOf(v)) {
     if (hand) await tell('학생 명단이 없습니다', '교사 도우미에 올해 학생 명렬표를 먼저 불러와 주세요.');
     return;
@@ -1008,7 +1018,7 @@ async function takeRoster(hand, show = true) {
     return;
   }
   const mark = sign(JSON.stringify([v, list]));
-  const seen = () => { try { localStorage.setItem(SEEN, mark); } catch (e) { /* 다음에 한 번 더 살펴볼 뿐이다 */ } };
+  const seen = () => { if (r.own === false) return; try { localStorage.setItem(SEEN, mark); } catch (e) { /* 다음에 한 번 더 살펴볼 뿐이다 */ } };
   let c = roomOf(v);
   try { if (!hand && c?.students.length && localStorage.getItem(SEEN) === mark) return; } catch (e) { /* 처음 보는 것으로 친다 */ }
   if (c && c.students.length) {
@@ -1018,7 +1028,11 @@ async function takeRoster(hand, show = true) {
       ...m.gone.map(s => `빠짐: ${who(s)}`),
       ...m.list.filter(s => was(s.id) && was(s.id).no !== s.no).map(s => `번호 바뀜: ${s.name} ${was(s.id).no}번 → ${s.no}번`)
     ];
-    if (!lines.length) { seen(); if (hand) toast('교사 도우미의 명렬표와 같습니다.'); return; }
+    if (!lines.length) {
+      seen();
+      if (hand) { if (db.current !== c.id) { db.current = c.id; save(); render(); } toast(`교사 도우미의 ${c.cls} 명렬표와 같습니다.`); }
+      return;
+    }
     const ok = await openDialog({
       title: `${clsTitle(c)} 명렬표 반영`, ok: '반영', cancel: '그대로 두기',
       body: ['교사 도우미의 명렬표와 다릅니다. 아래와 같이 바꿀까요?', el('div', { className: 'prev one' }, ...lines.map(x => el('div', { textContent: x }))),
@@ -2478,8 +2492,8 @@ for (const [id, run] of [['fXls', importXlsx], ['fData', importData]]) $(id).onc
   if (f) await run(f);
   e.target.value = '';
 };
-$('tw1').hidden = $('tw2').hidden = !TW;
-$('tw1').onclick = $('tw2').onclick = () => takeRoster(true);
+$('tw2').hidden = !TW;
+$('tw1').onclick = $('tw2').onclick = $('tw3').onclick = () => takeRoster(true);
 $('addForm').onsubmit = e => {
   e.preventDefault();
   const no = Number($('addNo').value), name = cleanText($('addName').value);
