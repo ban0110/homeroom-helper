@@ -207,7 +207,7 @@ main.start{grid-template-columns:minmax(0,1fr)}
 .say b{margin-right:8px}
 .res{position:relative}
 .menu{position:absolute;z-index:5;display:flex;gap:4px;background:#fff;border:2px solid var(--main);border-radius:4px;padding:4px;box-shadow:0 4px 14px rgba(20,30,40,.3)}
-.menu button{min-height:38px;padding:2px 10px;font-size:15px;white-space:nowrap}
+.menu button{min-height:44px;padding:2px 10px;font-size:15px;white-space:nowrap}
 .set{width:min(860px,100%);margin:0 auto}
 .set .head h2{text-align:left}
 .set .tops{color:var(--sub);font-size:15px;margin-bottom:4px}
@@ -253,7 +253,10 @@ main.start{grid-template-columns:minmax(0,1fr)}
 /* 화면이 작거나 배율이 커서 창이 1480보다 좁게 열려도 같은 층위의 단추가 한 줄에 들어가게 한다 */
 @media(max-width:1450px){.steps{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.bar .only{flex-basis:220px}}
 @media(max-width:700px){.tops{display:none}.item{grid-template-columns:minmax(0,1fr) 72px 64px;margin-bottom:10px}.item .d{grid-column:1/-1;grid-row:2}.rows .card{grid-template-columns:minmax(0,1fr)}.rows .card .chips{grid-column:1;grid-row:auto}}
-@media(max-width:860px){main{grid-template-columns:minmax(0,1fr);padding:12px}.steps{grid-template-columns:minmax(0,1fr)}}
+/* 태블릿을 세로로 놓았을 때 배정 방법의 탭이 한 줄에 들어가게 한다 */
+@media(max-width:1100px){.steps{grid-template-columns:360px minmax(0,1fr)}.tabs button,.tabs button[aria-pressed=true]{padding-left:10px;padding-right:10px}}
+@media(max-width:900px){.steps{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:860px){main{grid-template-columns:minmax(0,1fr);padding:12px}}
 #print{display:none}
 @media(max-width:1000px){
  .work.with{grid-template-columns:minmax(0,1fr)}
@@ -268,6 +271,16 @@ main.start{grid-template-columns:minmax(0,1fr)}
  .panel .go{align-self:end}
  .panel .face+.stack{align-self:start}
 }
+/* 태블릿 세로: 뽑은 목록을 옆에 두어 자리표가 첫 화면에 많이 보이게 한다 */
+@media(min-width:901px) and (max-width:1000px){
+ .panel{grid-template-columns:250px 206px minmax(0,1fr);gap:0 14px;--nm:47px}
+ .panel .rec{grid-column:3;grid-row:2/span 2;align-self:stretch;margin:0;height:calc(var(--no)*1.05 + var(--nm)*1.3);max-height:none;font-size:18px}
+ .panel .rec em{font-size:14px}
+ .panel .go button,.panel .stack .main{font-size:19px;padding:6px 4px}
+ .panel .face+.stack button{font-size:18px;padding:6px 4px}
+}
+/* 화면을 셋으로 나눈 것처럼 아주 좁을 때는 자리에 너비를 더 준다 */
+@media(max-width:560px){#page{padding:10px 6px}.res{padding:12px 8px}.room{grid-template-columns:22px minmax(0,1fr) 22px;gap:4px}.wall span{font-size:14px;line-height:1.1;padding-left:0;padding-right:0}.solo .run{flex-wrap:nowrap}.solo .run .main{font-size:19px;padding:8px 12px;white-space:nowrap}.solo .run .note{font-size:15px}}
 @media print{
  body{background:#fff}
  body>*:not(#print){display:none!important}
@@ -1451,11 +1464,11 @@ function orderFill(c, way) {
 
 /* 번호 뽑기: 자리·구역·역할을 고를 학생 */
 const pool = (c, k) => c.students.map(s => s.id).filter(id => !placeOf(c, k, id) && !c.draw[k].order.includes(id));
-/* 후보 번호 '1, 3, 5-10'을 읽는다. 잘못 적었으면 null, 비었으면 모두가 후보 */
+/* 후보 번호 '1, 3, 5-10'을 읽는다. 잘못 적었으면 null, 비었으면 모두가 후보. 직접 입력한 99명에 결번이 있으면 100번부터도 나온다 */
 function readNos(v) {
   const text = cleanText(v).replace(/번/g, '').replace(/\s*[-~]\s*/g, '-').replace(/[\s,.]+/g, ', ').replace(/^, |, $/g, ''), nos = [];
   for (const t of text ? text.split(', ') : []) {
-    const m = t.match(/^(\d{1,2})(?:-(\d{1,2}))?$/);
+    const m = t.match(/^(\d{1,3})(?:-(\d{1,3}))?$/);
     if (!m) return null;
     const a = Number(m[1]), b = Number(m[2] ?? m[1]);
     for (let n = Math.min(a, b); n <= Math.max(a, b); n++) nos.push(n);
@@ -2035,7 +2048,7 @@ function seatPage(c) {
   /* 줄 사이를 띄우고, 짝과 앉기에서는 짝끼리만 붙인다 */
   const aisle = Math.min(4, 16 / Math.max(1, pair ? cols / 2 - 1 : cols - 1)).toFixed(2) + 'cqw ';
   grid.style.gridTemplateColumns = v.cols.map((_, i) => (!i ? '' : pair && i % 2 ? '2px ' : aisle) + 'minmax(0,1fr)').join(' ');
-  grid.style.setProperty('--fs', `clamp(14px, ${(84 / cols / 4).toFixed(2)}cqw, 30px)`);
+  grid.style.setProperty('--fs', `min(30px, max(14px, ${(84 / cols / 4).toFixed(2)}cqw), ${(74 / cols / 3).toFixed(2)}cqw)`);
   v.rows.forEach((r, y) => v.cols.forEach((n, x) => {
     const p = r + ',' + n, id = who[p], s = id && stu(c, id);
     let b;
@@ -2241,18 +2254,20 @@ function soloPage(c) {
     toast('순서를 한 번에 뽑았습니다.', () => { done(() => Object.assign(soloData(cur()).d, { order: old.order, cur: old.cur })); toast('되돌렸습니다.'); });
   };
   /* 인원수나 결번을 바꾸면 없어진 번호를 후보에서도 빼고 알린다. 제비는 다시 뽑는다 */
-  const change = v => soloBack(done, () => {
+  const change = (v, note = '') => soloBack(done, () => {
     const c = cur(), was = soloData(c).d, lot = was.lots || {}, now = { ...was, ...v, lots: { ...lot, ids: [] } };
     if (free) db.free = fixFree(now); else { c.draw.solo = now; fix(c); }
     const { all, no } = soloData(c), has = all.map(no), old = readNos(soloWay === 'lot' ? lot.only : was.only), none = old ? old.nos.filter(n => !has.includes(n)) : [];
-    return !none.length ? '' : none.length === old.nos.length ? '후보가 모두 없는 번호여서 후보 번호를 비웠습니다.' : `후보에서 없는 번호를 뺐습니다: ${none.join(', ')}`;
+    return [note, !none.length ? '' : none.length === old.nos.length ? '후보가 모두 없는 번호여서 후보 번호를 비웠습니다.' : `후보에서 없는 번호를 뺐습니다: ${none.join(', ')}`].filter(Boolean).join(' ');
   });
   const bar = row(choice('뽑기 방법', soloWay, [['no', '번호 뽑기'], ['lot', '제비뽑기']], v => { soloWay = v; render(); }, 'way'), choice('뽑을 대상', free ? 'f' : 'r', [...(c ? [['r', c.cls]] : []), ['f', '직접 입력']], v => done(() => { db.free.on = v === 'f'; }), 'src'));
   const g = keyed(el('input', { value: d.gone, placeholder: '예: 3, 17', autocomplete: 'off', maxLength: 200 }), 'fg');
   g.onchange = () => {
     const r = readNos(g.value), bad = !r ? '결번은 3, 17처럼 입력해 주세요.' : !free && c.students.every(s => r.nos.includes(s.no)) ? '모든 학생을 결번으로 할 수는 없습니다.' : '';
     if (bad) { toast(bad); held = false; render(); return; }
-    change({ gone: g.value });
+    /* 명렬표에 없는 번호와, 직접 입력한 인원의 마지막 번호보다 큰 번호는 적어도 달라지는 것이 없으므로 빼고 알린다 */
+    const last = free ? Math.max(...freeNos({ count: db.free.count, gone: g.value })) : 0, none = r.nos.filter(n => free ? n > last || !n : !c.students.some(s => s.no === n));
+    change({ gone: fitOnly(r.text, r.nos.filter(n => !none.includes(n))) }, none.length ? `${free ? '뽑을 번호에' : '명렬표에'} 없는 번호라 결번 칸에서 뺐습니다: ${none.join(', ')}` : '');
   };
   if (free) {
     const n = keyed(el('input', { type: 'number', inputMode: 'numeric', value: db.free.count }), 'fn');
@@ -2350,9 +2365,11 @@ function paperWall(g, x, y, tall, doors) {
 }
 function seatPaper(c, land) {
   const p = newPage(paperTitle(c, 'seat'), land), { g } = p, v = seatView(c), { pair, cols } = c.seat;
-  const aisle = pair ? Math.min(10, 36 / Math.max(1, cols / 2 - 1)) : Math.min(8, 32 / Math.max(1, cols - 1)), near = pair ? 0 : aisle, gapY = 3;
+  const aisle = pair ? Math.min(10, 36 / Math.max(1, cols / 2 - 1)) : Math.min(8, 32 / Math.max(1, cols - 1)), near = pair ? 0 : aisle;
+  /* 줄 수가 적어 앞뒤로 길면 앞뒤 사이를 좁힌다 */
+  const n = v.rows.length, deep = p.bottom - p.top - 21, gapY = Math.min(3, deep / n * .15);
   const gaps = v.cols.slice(1).reduce((a, _, i) => a + (pair && i % 2 === 1 ? aisle : near), 0);
-  const cw = Math.min(42, (p.right - p.left - 26 - gaps) / cols), rh = Math.min(26, (p.bottom - p.top - 21 - gapY * (v.rows.length - 1)) / v.rows.length);
+  const cw = Math.min(42, (p.right - p.left - 26 - gaps) / cols), rh = Math.min(26, (deep - gapY * (n - 1)) / n);
   const x0 = (p.left + p.right - cw * cols - gaps) / 2, tall = v.rows.length * (rh + gapY) - gapY + 21;
   let y = p.top + (p.bottom - p.top - tall) / 3;
   const y0 = y, wide = cw * cols + gaps;
@@ -2365,6 +2382,8 @@ function seatPaper(c, land) {
   put(g, '교탁', dx + dw / 2, top + 7.4, dw - 4, 9, true);
   if (!v.desk) y += 21;
   const who = Object.fromEntries(Object.entries(c.seat.at).map(([id, q]) => [q, id]));
+  /* 번호는 위, 이름은 아래. 칸이 낮아 글자가 작아지면 번호와 이름을 한 줄에 크게 적는다 */
+  const both = db.opts.no && db.opts.name, two = Math.min(8, rh * .36, cw * .27), one = Math.min(8, rh * .72, (cw - 2) / (both ? 5 : 3.5)), flat = two < 4.5 && one > two, size = flat ? one : two;
   for (const r of v.rows) {
     let x = x0;
     v.cols.forEach((n, i) => {
@@ -2372,8 +2391,8 @@ function seatPaper(c, land) {
       /* 배정 금지 자리는 책상을 그리지 않는다 */
       if (!offOf(c).includes(r + ',' + n)) g.strokeRect(x, y, cw, rh);
       const s = who[r + ',' + n] && stu(c, who[r + ',' + n]);
-      if (s) {
-        const both = db.opts.no && db.opts.name, size = Math.min(8, rh * .36, cw * .27);
+      if (s && flat) put(g, label(s), x + cw / 2, y + rh * .53, cw - 2, size, true);
+      else if (s) {
         if (db.opts.no) put(g, String(s.no), x + cw / 2, y + rh * (both ? .28 : .5), cw - 2, both ? size * .8 : Math.min(11, rh * .6), !both);
         if (db.opts.name) put(g, s.name, x + cw / 2, y + rh * (both ? .66 : .5), cw - 2, size, true);
       }
