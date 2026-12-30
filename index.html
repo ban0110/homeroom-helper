@@ -720,6 +720,14 @@ function openDemo() {
   render();
   toast('연습용 학급을 열었습니다. 다 쓰면 [이 학급 지우기]로 지우세요.');
 }
+/* 새로 열 때 마지막에 보던 것이 연습용이면 실제 학급을 보인다. 교사 도우미로 열었으면 startRoom이 담당 학급으로 바꾼다. 화면을 다시 불러온 것이면 보던 대로 둔다 */
+let fromDemo = false;
+function skipDemo() {
+  try { if (sessionStorage.getItem(VIEW)) return; } catch (e) { /* 새로 연 것으로 친다 */ }
+  if (cur()?.cls !== '연습') return;
+  fromDemo = true;
+  db.current = (db.classes.find(c => c.cls !== '연습') || cur()).id;
+}
 async function deleteCls() {
   const c = cur();
   if (!await openDialog({
@@ -963,7 +971,8 @@ function openRoom(v, early, go) {
 }
 /* 처음 열 때: 보일 학급을 먼저 정하고(마지막에 보던 학급이 없어졌으면 담당 학급), 드라이브와 맞춘 뒤 명렬표를 다시 살펴본다. 연결이 끊겨 있었으면 다시 이어졌을 때 한 번 한다. 그사이 보던 학급은 바꾸지 않는다 */
 async function startRoom() {
-  const was = db.current, gone = id => !db.classes.some(c => c.id === id);
+  const was = fromDemo ? '' : db.current, gone = id => !db.classes.some(c => c.id === id);
+  fromDemo = false;
   const first = askRoster().then(r => { openRoom(roomIn(r), rosterIn(r), gone(was)); return db.current; }).catch(() => '');
   await sync();
   await fillRoom(gone(await first || was));
@@ -2510,6 +2519,7 @@ addEventListener('online', () => sync());
 db = emptyDb();
 load();
 if (!getEdit().hash) markEdit(0);
+skipDemo();
 backView();
 render();
 /* 드라이브의 것을 먼저 가져온 뒤에 명렬표를 채운다. 드라이브와 맞지 않은 채로 채우면 어느 자료를 쓸지 또 묻게 된다 */
