@@ -84,7 +84,8 @@ dialog{border:1.5px solid var(--line);border-radius:6px;padding:22px;width:min(5
 dialog::backdrop{background:rgba(20,30,40,.5)}
 dialog p{margin:0 0 10px;white-space:pre-line}
 .btns{display:flex;justify-content:flex-end;gap:8px;margin-top:18px}
-.prev{border:1.5px solid var(--line);border-radius:4px;max-height:34vh;overflow:auto;padding:8px 14px;margin-top:12px;columns:160px}
+.pickcols{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px 12px}
+.prev{border:1.5px solid var(--line);border-radius:4px;max-height:30vh;overflow:auto;padding:8px 14px;margin-top:12px;columns:160px}
 .prev div{break-inside:avoid}
 .prev.one{columns:auto}
 #toast.undo{left:10px;bottom:12px;transform:none;padding:10px 12px}
@@ -271,8 +272,8 @@ main.start{grid-template-columns:minmax(0,1fr)}
  body{background:#fff}
  body>*:not(#print){display:none!important}
  #print{display:block}
- #print img{display:block;break-after:page}
- #print img:last-child{break-after:auto}
+ #print img,#print canvas{display:block;break-after:page}
+ #print :last-child{break-after:auto}
 }
 </style>
 </head>
@@ -821,9 +822,10 @@ function toName(v) {
   const s = cleanText(v), p = s.split(' ');
   return p.length > 1 && p.every(x => x.length === 1) ? p.join('') : s;
 }
+/* 번호 열의 제목인지. 클수록 먼저 고른다 */
+const rank = v => { v = v.replace(/\s/g, ''); return /^(번호|출석번호|번)$/.test(v) ? 3 : /^학번$/.test(v) ? 2 : /^(연번|순번|no\.?)$/i.test(v) ? 1 : 0; };
 /* 번호·이름이 있는 열 찾기. 좌우로 나뉜 명렬표면 여러 쌍을 찾는다 */
 function findCols(rows) {
-  const rank = v => { v = v.replace(/\s/g, ''); return /^(번호|출석번호|번)$/.test(v) ? 3 : /^학번$/.test(v) ? 2 : /^(연번|순번|no\.?)$/i.test(v) ? 1 : 0; };
   for (let r = 0; r < Math.min(rows.length, 30); r++) {
     const pairs = [];
     let from = 0;
@@ -844,21 +846,33 @@ function findCols(rows) {
   }
   return { start: 0, pairs: [best] };
 }
+/* skipped는 번호 칸이 빈 줄의 수, unread는 번호 칸에 적힌 것을 번호로 읽지 못한 학생 */
 function pullStudents(rows, { start, pairs }) {
-  const out = [];
+  const out = [], unread = [];
   let skipped = 0;
   for (const [a, b] of pairs) for (const r of rows.slice(start)) {
     const no = toNo(r[a]), name = toName(r[b]);
     if (no && name) out.push({ no, name });
     else if (name && !r[a]) skipped++;
+    else if (name && !rank(r[a])) unread.push(`${name}(${r[a]})`);
   }
-  return { list: sortSt(out), skipped };
+  return { list: sortSt(out), skipped, unread };
 }
-/* 이미 있는 학생은 같은 학생으로 이어서, 나중에 배정 결과가 유지되게 한다 */
+/* 한 글자만 다른 이름인지(잘못 적은 이름을 고친 것) */
+function nearName(a, b) {
+  [a, b] = [a, b].map(x => x.replace(/\s/g, ''));
+  const long = Math.max(a.length, b.length), short = Math.min(a.length, b.length);
+  let i = 0, j = 0;
+  while (i < short && a[i] === b[i]) i++;
+  while (j < short - i && a.at(-1 - j) === b.at(-1 - j)) j++;
+  return long >= 3 && long - i - j <= 1;
+}
+/* 이미 있는 학생은 같은 학생으로 이어서, 나중에 배정 결과가 유지되게 한다. 번호가 같고 이름이 한 글자만 다르면 이름을 고친 같은 학생으로 본다 */
 function mergeStudents(old, list) {
   const left = [...old];
   const take = f => { const i = left.findIndex(f); return i < 0 ? null : left.splice(i, 1)[0]; };
   const out = list.map(s => ({ ...s, id: take(o => o.no === s.no && o.name === s.name)?.id }));
+  for (const s of out) if (!s.id && !old.some(o => o.name === s.name)) s.id = take(o => o.no === s.no && nearName(o.name, s.name) && !list.some(x => x.name === o.name))?.id;
   for (const s of out) if (!s.id) {
     const only = left.filter(o => o.name === s.name).length === 1 && out.filter(o => !o.id && o.name === s.name).length === 1;
     s.id = (only && take(o => o.name === s.name)?.id) || newId();
@@ -883,19 +897,21 @@ async function importXlsx(file) {
   const colName = i => { let s = ''; for (i++; i > 0; i = Math.floor((i - 1) / 26)) s = String.fromCharCode(65 + (i - 1) % 26) + s; return s; };
   const sheet = el('select', {}, ...sheets.map((s, i) => el('option', { value: i, textContent: s.name })));
   const selNo = el('select'), selName = el('select');
-  const info = el('p', { className: 'note' }), err = el('p', { className: 'err' }), prev = el('div', { className: 'prev' });
+  const info = el('p', { className: 'note' }), miss = el('p', { className: 'err' }), err = el('p', { className: 'err' }), prev = el('div', { className: 'prev' });
   let where, found;
   const show = () => {
     const rows = sheets[sheet.value].rows;
     found = pullStudents(rows, where);
     const dup = [...new Set(found.list.filter((s, i, a) => i && a[i - 1].no === s.no).map(s => s.no))];
     const m = mergeStudents(c.students, found.list);
-    const added = m.list.filter(s => !c.students.some(o => o.id === s.id)).length;
+    const was = s => c.students.find(o => o.id === s.id), added = m.list.filter(s => !was(s)).length, named = m.list.filter(s => was(s) && was(s).name !== s.name);
+    miss.textContent = !found.unread.length ? '' : `번호를 읽지 못해 빠지는 학생 ${found.unread.length}명: ${found.unread.slice(0, 5).join(', ')}${found.unread.length > 5 ? ' …' : ''}\n엑셀에서 번호를 1부터 99까지로 고쳐 다시 불러오면 들어갑니다.`;
     err.textContent = !found.list.length ? '학생을 찾지 못했습니다. 번호와 이름이 있는 열을 선택해 주세요.'
       : dup.length ? `번호가 겹칩니다: ${dup.map(n => n + '번').join(', ')}. 한 학급의 명단만 있는지 확인해 주세요.` : '';
     const gone = missing(found.list);
     info.textContent = `${found.list.length}명 · 결번 ${gone.length ? gone.map(n => n + '번').join(', ') : '없음'}`
-      + (c.students.length ? `\n지금 명렬표를 이 명단으로 바꿉니다. 새로 들어오는 학생 ${added}명, 빠지는 학생 ${m.gone.length}명` : '')
+      + (c.students.length ? `\n지금 명렬표를 이 명단으로 바꿉니다. 새로 들어오는 학생 ${added}명, 빠지는 학생 ${m.gone.length}명` + (m.gone.some(s => BOARDS.some(k => placeOf(c, k, s.id))) ? '(자리·구역·역할은 비웁니다)' : '') : '')
+      + (named.length ? `\n이름이 바뀌는 학생: ${named.map(s => `${s.no}번 ${was(s).name} → ${s.name}`).join(', ')}` : '')
       + (found.skipped ? `\n번호가 없어서 뺀 줄: ${found.skipped}개` : '');
     prev.replaceChildren(...found.list.map(s => el('div', { textContent: `${s.no} ${s.name}` })));
   };
@@ -913,8 +929,7 @@ async function importXlsx(file) {
   sheet.onchange = setSheet;
   selNo.onchange = selName.onchange = () => { where = { start: where.start, pairs: [[Number(selNo.value), Number(selName.value)]] }; show(); };
   setSheet();
-  const body = [el('div', { className: 'two' }, el('label', {}, '번호가 있는 열', selNo), el('label', {}, '이름이 있는 열', selName)), info, err, prev];
-  if (sheets.length > 1) body.unshift(el('label', {}, '시트', sheet));
+  const body = [el('div', { className: 'pickcols' }, sheets.length > 1 ? el('label', {}, '시트', sheet) : '', el('label', {}, '번호가 있는 열', selNo), el('label', {}, '이름이 있는 열', selName)), info, miss, err, prev];
   const ok = await openDialog({ title: '엑셀 명렬표 불러오기', body, ok: '불러오기', onOk: () => err.textContent ? false : true });
   if (!ok) return;
   const now = again(c);
@@ -1023,7 +1038,8 @@ async function takeRoster(hand, show = true) {
     const lines = [
       ...m.list.filter(s => !was(s.id)).map(s => `추가: ${who(s)}`),
       ...m.gone.map(s => `빠짐: ${who(s)}`),
-      ...m.list.filter(s => was(s.id) && was(s.id).no !== s.no).map(s => `번호 바뀜: ${s.name} ${was(s.id).no}번 → ${s.no}번`)
+      ...m.list.filter(s => was(s.id) && was(s.id).no !== s.no).map(s => `번호 바뀜: ${s.name} ${was(s.id).no}번 → ${s.no}번`),
+      ...m.list.filter(s => was(s.id) && was(s.id).name !== s.name).map(s => `이름 바뀜: ${s.no}번 ${was(s.id).name} → ${s.name}`)
     ];
     if (!lines.length) {
       seen();
@@ -2441,18 +2457,27 @@ async function makePdf(papers, land) {
   add(`xref\n0 ${at.length}\n0000000000 65535 f \n` + at.slice(1).map(o => String(o).padStart(10, '0') + ' 00000 n \n').join('') + `trailer<</Size ${at.length}/Root 1 0 R>>\nstartxref\n${start}\n%%EOF`);
   return new Blob(parts, { type: 'application/pdf' });
 }
-/* 인쇄할 때만 보이는 자리에 그림을 넣는다 */
+/* 인쇄할 때만 보이는 자리에 그림이나 캔버스를 쪽마다 하나씩 넣는다 */
+function fillPrint(pages, land) {
+  for (const p of pages) p.style.cssText = `width:${land ? 297 : 210}mm;height:${(land ? 210 : 297) - .5}mm`;
+  for (const old of $('print').querySelectorAll('img')) URL.revokeObjectURL(old.src);
+  $('print').replaceChildren(el('style', { textContent: `@page{size:A4 ${land ? 'landscape' : 'portrait'};margin:0}` }), ...pages);
+}
 async function preparePrint(papers, land) {
-  const [w, h] = land ? [297, 210] : [210, 297];
-  const imgs = await Promise.all(papers.map(async cv => {
+  fillPrint(await Promise.all(papers.map(async cv => {
     const i = el('img', { src: URL.createObjectURL(await toBlob(cv, 'image/png')), alt: '' });
-    i.style.cssText = `width:${w}mm;height:${h - .5}mm`;
     await i.decode();
     return i;
-  }));
-  for (const old of $('print').querySelectorAll('img')) URL.revokeObjectURL(old.src);
-  $('print').replaceChildren(el('style', { textContent: `@page{size:A4 ${land ? 'landscape' : 'portrait'};margin:0}` }), ...imgs);
+  })), land);
 }
+/* 브라우저 메뉴나 Ctrl+P로 인쇄해도 앞서 인쇄한 것이나 빈 종이가 아니라 지금 화면의 결과가 나오게 한다. [인쇄]를 눌렀을 때(printing)는 이미 넣어 두었다 */
+let printing = false;
+addEventListener('beforeprint', () => {
+  if (printing) return;
+  const c = cur(), k = tab === 'draw' ? 'solo' : tab, land = db.opts.land;
+  if (tab !== 'base' && document.querySelector('#page [data-k="out"]') && !(c?.[k]?.items && !c[k].items.length)) fillPrint(papersOf(k, land), land);
+  else $('print').replaceChildren(el('p', { textContent: '이 화면에는 인쇄할 결과가 없습니다. 결과가 있는 화면에서 [인쇄·저장]을 누르세요.' }));
+});
 function output(k) {
   const c = cur(), left = k === 'solo' ? 0 : unplaced(c, k).length;
   if (k !== 'solo' && (!c.students.length || (k !== 'seat' && !c[k].items.length))) { toast(blocked(c, k)); return; }
@@ -2470,7 +2495,7 @@ function output(k) {
   const run = fn => async () => { try { await fn(); } catch (e) { toast('저장하거나 인쇄하지 못했습니다. 다시 해 주세요.'); } };
   show();
   const tools = el('div', { className: 'bar' }, f.memo, way,
-    btn('인쇄', run(async () => { await preparePrint(papers, db.opts.land); print(); }), 'main'),
+    btn('인쇄', run(async () => { await preparePrint(papers, db.opts.land); printing = true; try { print(); } finally { printing = false; } }), 'main'),
     btn('이미지로 저장', run(async () => { for (const [i, cv] of papers.entries()) saveBlob(await toBlob(cv, 'image/png'), name() + (papers.length > 1 ? ` ${i + 1}쪽` : '') + '.png'); toast('이미지를 다운로드 폴더에 저장합니다.'); })),
     btn('PDF로 저장', run(async () => { saveBlob(await makePdf(papers, db.opts.land), name() + '.pdf'); toast('PDF를 다운로드 폴더에 저장합니다.'); })));
   openDialog({ title: '인쇄·저장', body: [...(left ? [`아직 배정되지 않은 학생이 ${left}명 있습니다.`] : []), when, tools, paper], ok: '닫기', cancel: '', wide: true, okCls: '' });
