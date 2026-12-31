@@ -496,6 +496,10 @@ const formOf = text => Number(/"form":(\d+)/.exec(text || '')?.[1] || 1);
 const OLD_PAGE = '더 새로운 버전에서 저장한 자료입니다. 이 창을 닫고 다시 열어 주세요. 교사 도우미에서 열었으면 교사 도우미를 먼저 업데이트해 주세요.';
 /* 더 새로운 자료를 만나 저장과 드라이브 맞추기를 멈춘 상태 */
 let stale = false;
+/* 이 기기에 저장하지 못한 내용이 있는 상태. 이때 드라이브와 맞추면, 다시 열었을 때 남아 있던 예전 자료가 드라이브의 새 내용을 덮는다 */
+let unsaved = false;
+/* 저장된 자료를 읽지 못했다는 안내. 새로 저장해도 남기고, 자료를 되찾으면 지운다 */
+let lost = '';
 const emptyDb = () => ({ version: 1, form: FORM, current: '', opts: fixOpts(), free: fixFree(), classes: [] });
 let db;
 const cur = () => db.classes.find(c => c.id === db.current) || null;
@@ -538,6 +542,7 @@ function checkDb(raw) {
 }
 /* 저장본이 깨졌으면 함께 저장해 둔 사본에서 되살린다 */
 function load() {
+  unsaved = false;
   const read = k => { try { return localStorage.getItem(k); } catch (e) { return null; } };
   const main = read(KEY), copy = read(KEY + '-사본');
   if (!main && !copy) { driveFirst(); return; }
@@ -557,7 +562,8 @@ function load() {
   }
   /* 둘 다 읽지 못하면 지우지 않고 따로 남겨 둔다 */
   try { localStorage.setItem(KEY + '-읽지못함', main || copy); } catch (e) { /* 저장 공간이 없으면 아래 안내만 한다 */ }
-  warn('저장된 자료를 읽지 못했습니다. 보관해 둔 자료 파일이 있으면 불러와 주세요.');
+  lost = '저장된 자료를 읽지 못했습니다. 보관해 둔 자료 파일이 있으면 불러와 주세요.';
+  warn(lost);
   driveFirst();
 }
 function save() {
@@ -567,13 +573,16 @@ function save() {
     if (formOf(localStorage.getItem(KEY)) > FORM) { stale = true; warn(OLD_PAGE); showDrive('old'); return false; }
     const text = JSON.stringify(db);
     localStorage.setItem(KEY, text);
-    localStorage.setItem(KEY + '-사본', text);
-    warn('');
+    try { localStorage.setItem(KEY + '-사본', text); } catch (e) { /* 자료는 저장되었고 사본만 앞의 것으로 남는다 */ }
+    warn(lost);
+    if (unsaved) { unsaved = false; showDrive('ok'); }
     markEdit();
     soon();
     return true;
   } catch (e) {
+    unsaved = true;
     warn('자료를 저장하지 못했습니다. 창을 닫기 전에 자료 파일로 내보내 주세요.');
+    showDrive('full');
     return false;
   }
 }
@@ -1119,6 +1128,7 @@ async function importData(file) {
   /* 이름이 바뀐 학급처럼 내부 표시만 같은 것은 따로 보관한다 */
   for (const o of keep) if (inDb.classes.some(c => c.id === o.id)) o.id = newId();
   db = { ...db, ...inDb, classes: [...keep, ...inDb.classes] };
+  lost = '';
   if (save()) toast('자료를 불러왔습니다.');
   render();
 }
@@ -1157,11 +1167,12 @@ const DRIVE = {
   save: ['저장하는 중', '구글 드라이브에 저장하고 있습니다.'],
   off: ['드라이브 끊김', '구글 드라이브에 연결하지 못했습니다. 고친 내용은 이 기기에 저장되어 있고, 연결되면 저절로 맞춥니다.'],
   differ: ['드라이브와 다름', '이 기기와 구글 드라이브의 내용이 다릅니다. [지금 맞추기]를 눌러 쓸 자료를 선택하세요.'],
+  full: ['드라이브 멈춤', '이 기기에 자료를 저장하지 못해 구글 드라이브와 맞추지 못했습니다.'],
   old: ['다시 열어 주세요', '구글 드라이브에 ' + OLD_PAGE + ' 이 창에서 고친 내용은 드라이브에 올리지 않습니다.']
 };
 function showDrive(state = driveState) {
   driveState = state;
-  const on = !!getLink(), bad = state === 'off' || state === 'differ' || state === 'old';
+  const on = !!getLink(), bad = state === 'off' || state === 'differ' || state === 'full' || state === 'old';
   $('drv').hidden = $('drvOn').hidden = !on;
   $('drvOff').hidden = on;
   $('fileNote').hidden = on;
@@ -1190,7 +1201,7 @@ const idle = () => !document.querySelector('dialog[open]') && !drag && !held && 
 /* 드라이브와 맞춘다. 고친 것이 있으면 올리고, 없으면 새 내용이 있는지 본다 */
 async function sync() {
   const l = getLink();
-  if (!l || driveBusy || driveLater || stale) return;
+  if (!l || driveBusy || driveLater || stale || unsaved && !save()) return;
   driveBusy = true;
   driveWait = false;
   clearTimeout(driveTimer);
@@ -1210,7 +1221,7 @@ async function sync() {
       if (r.rev !== l.rev) await settle(r);
     }
     if (mine()) showDrive(stale ? 'old' : driveLater ? 'differ' : changed() ? 'save' : 'ok');
-  } catch (e) { if (mine()) showDrive('off'); }
+  } catch (e) { if (mine()) showDrive(stale ? 'old' : e.full ? 'full' : 'off'); }
   finally {
     driveBusy = false;
     if (mine() && driveState === 'save') { if (changed()) soon(); else showDrive('ok'); }
@@ -1235,10 +1246,19 @@ async function settle(r) {
   if (use === 'here') { patchLink({ rev: r.rev, hash: '', sent: [] }); return; }
   /* 올바른 자료인지 확인한 뒤에 바꾼다. 잘못되었으면 오류가 나고 이 기기의 자료는 그대로 */
   const next = checkDb({ ...JSON.parse(r.text), version: 1, current: db.current, opts: db.opts });
+  const was = db, at = getEdit().at || 0;
   db = next;
-  sel = '';
   markEdit(r.time || 0);
-  save();
+  if (!save()) { /* 저장하지 못했으면 가져오지 않은 것으로 하고, 다음에 다시 가져온다 */
+    db = was;
+    unsaved = false;
+    markEdit(at);
+    if (!stale) warn('이 기기에 자료를 저장하지 못해 구글 드라이브의 새 내용을 가져오지 못했습니다.');
+    throw Object.assign(new Error('저장'), { full: true });
+  }
+  sel = '';
+  lost = '';
+  warn('');
   patchLink({ rev: r.rev, hash: sign(pack()), sent: [] });
   render();
   toast('구글 드라이브의 새 내용을 가져왔습니다.');
@@ -2542,7 +2562,13 @@ for (const [id, run] of [['fXls', importXlsx], ['fData', importData]]) $(id).onc
   e.target.value = '';
 };
 $('tw2').hidden = !TW;
-$('tw1').onclick = $('tw2').onclick = $('tw3').onclick = () => takeRoster(true);
+/* 답을 기다리는 사이 또 누르면 확인 창이 겹치므로 한 번만 받는다 */
+let taking = false;
+$('tw1').onclick = $('tw2').onclick = $('tw3').onclick = async () => {
+  if (taking) return;
+  taking = true;
+  try { await takeRoster(true); } finally { taking = false; }
+};
 $('addForm').onsubmit = e => {
   e.preventDefault();
   const no = Number($('addNo').value), name = cleanText($('addName').value);
