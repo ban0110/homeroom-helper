@@ -2152,12 +2152,16 @@ function boardPage(c, k) {
   list.dataset.drop = '';
   return [top, work(c, k, row(...showOpts(), clearBtn(c, k)), hintBar(c, k), el('div', { className: 'lanes two' }, el('div', { className: 'rows' }, ...cards), list))];
 }
-/* 청소 배정의 예시 구역: 25명 기준, 한 구역에 4명까지. 구역이 하나도 없을 때만 넣는 단추가 보인다 */
-const SAMPLE = [['교실 바닥 쓸기', '책상 사이와 사물함 앞 쓸기', 4], ['교실 바닥 닦기', '쓸고 난 자리를 대걸레로 닦기', 4], ['책상 정리', '책상과 의자 줄 맞추기, 교탁 정리', 3], ['칠판', '칠판과 칠판 받침 닦기', 2],
-  ['사물함·게시판', '사물함 위 먼지 닦기, 게시판 정리', 2], ['복도', '교실 앞 복도 쓸고 닦기', 4], ['쓰레기 분리배출', '쓰레기통 비우기, 재활용품 나누기', 3], ['청소 도구 정리', '대걸레 빨아 널기, 청소함 정리', 3]];
-const sampleBtn = () => {
+/* 청소 배정과 1인 1역할의 예시: 둘 다 25명 기준, 한 곳에 4명까지. 하나도 없을 때만 넣는 단추가 보인다.
+   칠판, 게시판, 쓰레기는 두 예시의 인원을 같게 둔다 */
+const SAMPLE = { clean: [['교실 바닥 쓸기', '책상 사이와 사물함 앞 쓸기', 4], ['교실 바닥 닦기', '쓸고 난 자리를 대걸레로 닦기', 4], ['책상 정리', '책상과 의자 줄 맞추기, 교탁 정리', 3], ['칠판', '칠판과 칠판 받침 닦기', 2],
+  ['사물함·게시판', '사물함 위 먼지 닦기, 게시판 정리', 2], ['복도', '교실 앞 복도 쓸고 닦기', 4], ['쓰레기 분리배출', '쓰레기통 비우기, 재활용품 나누기', 3], ['청소 도구 정리', '대걸레 빨아 널기, 청소함 정리', 3]],
+role: [['출석부', '출석부 챙기기', 1], ['칠판', '쉬는 시간마다 지우기', 2], ['전등·냉난방', '이동 수업과 하교 때 끄기', 2], ['환기', '쉬는 시간에 창문 여닫기', 2], ['기자재', '컴퓨터와 TV 켜고 끄기', 1],
+  ['시간표 안내', '바뀐 시간표 알리기', 2], ['수행평가 안내', '날짜와 범위 적어 두기', 2], ['유인물', '가정통신문과 유인물 나누어 주기', 2], ['제출물', '과제와 신청서 걷기', 2], ['게시판', '새 게시물 붙이고 지난 것 떼기', 2],
+  ['쓰레기 정리정돈', '쓰레기통 주변 정돈하기', 3], ['휴대 전화', '아침에 걷고 하교 때 나누어 주기', 2], ['식단 안내', '급식 식단표 붙이기', 1], ['학급 사진', '학급 행사 사진 찍기', 1]] };
+const sampleBtn = k => {
   const b = keyed(btn('', () => {
-    if (!cur().clean.items.length) actBack('clean', `예시 구역 ${SAMPLE.length}곳을 넣었습니다.`, c => { c.clean.items = SAMPLE.map(([name, desc, n]) => ({ id: newId(), name, desc, n })); });
+    if (!cur()[k].items.length) actBack(k, `예시 ${KIND[k].pick} ${SAMPLE[k].length}${k === 'clean' ? '곳을' : '가지를'} 넣었습니다.`, c => { c[k].items = SAMPLE[k].map(([name, desc, n]) => ({ id: newId(), name, desc, n })); });
   }, 'sample'), 'sample');
   b.append(el('b', { textContent: '예시 배정' }), el('span', { textContent: '25명 기준\n(수정 가능)' }));
   return b;
@@ -2221,7 +2225,7 @@ function setBox(c, k, finish) {
     /* 방금 넣은 줄이 아래에 붙은 입력 줄 바로 위에 보이게 한다 */
     [...document.querySelectorAll('.set>.item')].pop().scrollIntoView({ block: 'nearest' });
   };
-  return el('section', { className: 'set' }, resHead(`1. ${K.pick} 설정`, el('div', { className: 'bar side' }, k === 'clean' && !rows.length ? sampleBtn() : '', keptBtn(c, k))),
+  return el('section', { className: 'set' }, resHead(`1. ${K.pick} 설정`, el('div', { className: 'bar side' }, rows.length ? '' : sampleBtn(k), keptBtn(c, k))),
     el('div', { className: 'item tops' }, ...[K.pick, K.desc, '인원', ''].map(t => el('span', { textContent: t }))),
     ...rows, el('div', { className: 'foot' }, form, err, el('div', { className: 'fin' }, sum, fin)));
 }
