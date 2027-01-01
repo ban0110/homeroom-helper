@@ -155,8 +155,6 @@ dialog .bar+.bar{margin-top:14px}
 .sum{font-size:19px;margin:0}
 .sum.bad{color:var(--bad);font-weight:700}
 .sum small{display:block;font-size:16px;font-weight:400;color:var(--ink);margin-top:2px}
-/* 인원이 모자라는 동안 고칠 칸 */
-.need>.item input[type=number]{border-color:var(--bad);background:#fdf3f2}
 .panel{--no:clamp(120px,min(15vw,24vh),230px);--nm:clamp(46px,min(5vw,8vh),76px)}
 .panel .face{min-height:calc(var(--no)*1.05 + var(--nm)*1.3);display:grid;grid-template-columns:minmax(0,1fr);align-content:center}
 .panel .big{font-size:var(--no);line-height:1.05}
@@ -1454,7 +1452,7 @@ function gapText(c, k) {
   if (!c[k].items.length) return `${josa(KIND[k].pick, '을', '를')} 먼저 추가해 주세요.`;
   const d = gap(c, k);
   /* 많은 것은 최대 인원을 적은 것으로 보고 그대로 배정한다 */
-  return d < 0 ? `${lackText(c, k)} [${KIND[k].pick} 고치기]를 눌러 인원을 늘려 주세요.` : '';
+  return d < 0 ? `${lackText(c, k)} [${KIND[k].pick} 고치기]를 눌러 인원을 늘리거나 ${josa(KIND[k].pick, '을', '를')} 추가해 주세요.` : '';
 }
 /* 배정을 시작할 수 없는 까닭. 없으면 빈 글 */
 const blocked = (c, k) => !c.students.length ? '기본 자료에서 학생 명렬표를 먼저 입력해 주세요.' : k === 'seat' ? '' : gapText(c, k);
@@ -2219,12 +2217,10 @@ function setBox(c, k, finish) {
   });
   /* 줄을 다시 그리지 않고 합계만 고쳐, 입력하던 칸을 그대로 둔다 */
   const sum = el('p', { ariaLive: 'polite' }), add = el('button', { textContent: '추가' }), fin = keyed(btn('', finish), 's2');
-  const set = el('section', { className: 'set' });
   const showSum = () => {
     const c = cur(), m = blocked(c, k), d = gap(c, k), some = c[k].items.length;
     sum.className = 'sum' + (m && some ? ' bad' : '');
     const lack = some && c.students.length && d < 0, tell = (t, next) => sum.replaceChildren(t, next ? el('small', { textContent: next }) : '');
-    set.classList.toggle('need', !!lack);
     if (lack) tell(lackText(c, k), `${K.pick}에 배정한 인원을 늘리거나 ${josa(K.pick, '을', '를')} 추가한 후 인원을 배정하세요.`);
     else if (m || !d) tell(`설정 인원 ${d + c.students.length}명 · 학생 ${c.students.length}명` + (!some ? '' : m ? ` - ${m}` : ' - 인원이 맞습니다'));
     else tell(`학생보다 ${d}명 많게 설정했습니다.`, '이대로 배정해도 됩니다.');
@@ -2249,10 +2245,9 @@ function setBox(c, k, finish) {
     /* 방금 넣은 줄이 아래에 붙은 입력 줄 바로 위에 보이게 한다 */
     [...document.querySelectorAll('.set>.item')].pop().scrollIntoView({ block: 'nearest' });
   };
-  set.append(resHead(`1. ${K.pick} 설정`, el('div', { className: 'bar side' }, sampleBtn(k), keptBtn(c, k), rows.length ? wipeBtn(k) : '')),
+  return el('section', { className: 'set' }, resHead(`1. ${K.pick} 설정`, el('div', { className: 'bar side' }, sampleBtn(k), keptBtn(c, k), rows.length ? wipeBtn(k) : '')),
     el('div', { className: 'item tops' }, ...[K.pick, K.desc, '인원', ''].map(t => el('span', { textContent: t }))),
     ...rows, el('div', { className: 'foot' }, form, err, el('div', { className: 'fin' }, sum, fin)));
-  return set;
 }
 
 /* ───────── 번호 뽑기(단독) ───────── */
