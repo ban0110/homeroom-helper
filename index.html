@@ -2166,6 +2166,13 @@ const sampleBtn = k => {
   b.append(el('b', { textContent: '예시 배정' }), el('span', { textContent: '25명 기준\n(수정 가능)' }));
   return b;
 };
+/* 구역(역할) 설정을 처음 상태로: 항목을 모두 지우므로 배정과 뽑기 기록도 비운다. 저장한 배정은 그대로 둔다 */
+const wipeBtn = k => keyed(btn('초기화', async () => {
+  const { pick } = KIND[k], c = cur(), have = c.students.filter(s => placeOf(c, k, s.id)).length;
+  if (!await openDialog({ title: `${pick} 설정 초기화`, body: `입력한 ${josa(pick, '을', '를')} 모두 지울까요?` + (have ? `\n배정된 학생 ${have}명은 배정되지 않은 상태로 돌아갑니다.` : ''), ok: '초기화' }) || !cur()) return;
+  sel = '';
+  actBack(k, `${pick} 설정을 초기화했습니다.`, x => { x[k].items = []; x.draw[k] = { only: x.draw[k].only }; });
+}), 'wipe');
 /* 표를 채우듯 위에서 아래로: 넣은 항목 → 새로 넣을 줄 → 인원 확인과 [설정 마치고 배정하기] */
 function setBox(c, k, finish) {
   const K = KIND[k], err = el('p', { className: 'err' });
@@ -2225,7 +2232,7 @@ function setBox(c, k, finish) {
     /* 방금 넣은 줄이 아래에 붙은 입력 줄 바로 위에 보이게 한다 */
     [...document.querySelectorAll('.set>.item')].pop().scrollIntoView({ block: 'nearest' });
   };
-  return el('section', { className: 'set' }, resHead(`1. ${K.pick} 설정`, el('div', { className: 'bar side' }, rows.length ? '' : sampleBtn(k), keptBtn(c, k))),
+  return el('section', { className: 'set' }, resHead(`1. ${K.pick} 설정`, el('div', { className: 'bar side' }, rows.length ? '' : sampleBtn(k), keptBtn(c, k), rows.length ? wipeBtn(k) : '')),
     el('div', { className: 'item tops' }, ...[K.pick, K.desc, '인원', ''].map(t => el('span', { textContent: t }))),
     ...rows, el('div', { className: 'foot' }, form, err, el('div', { className: 'fin' }, sum, fin)));
 }
