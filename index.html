@@ -209,7 +209,15 @@ main.start{grid-template-columns:minmax(0,1fr)}
 .menu{position:absolute;z-index:5;display:flex;gap:4px;background:#fff;border:2px solid var(--main);border-radius:4px;padding:4px;box-shadow:0 4px 14px rgba(20,30,40,.3)}
 .menu button{min-height:44px;padding:2px 10px;font-size:15px;white-space:nowrap}
 .set{width:min(860px,100%);margin:0 auto}
-.set .head h2{text-align:left}
+.set .head h2{text-align:left;flex:1 0 auto}
+.set .head{min-height:44px}
+.set .side{align-items:center}
+/* [예시 배정]은 설정 칸의 오른쪽 밖에 정사각형으로, 놓을 자리가 없는 좁은 화면에서는 제목 줄 오른쪽에 납작하게 */
+.set{position:relative}
+.set .sample{position:absolute;left:calc(100% + 14px);top:0;width:124px;height:124px;display:grid;place-content:center;gap:4px;padding:6px;line-height:1.35}
+.sample b{font-size:18px}
+.sample span{font-size:15px;color:var(--sub);white-space:pre-line}
+@media(max-width:1180px){.set .head{min-height:50px}.set .sample{position:static;width:auto;height:50px;padding:0 14px;gap:0;line-height:1.25}.sample span{white-space:normal}}
 .set .tops{color:var(--sub);font-size:15px;margin-bottom:4px}
 .set input,.item button{min-height:40px;padding:4px 10px}
 .foot{position:sticky;bottom:0;z-index:2;background:#fff;border-top:1.5px solid var(--line);padding-top:8px;margin-top:8px}
@@ -2144,6 +2152,16 @@ function boardPage(c, k) {
   list.dataset.drop = '';
   return [top, work(c, k, row(...showOpts(), clearBtn(c, k)), hintBar(c, k), el('div', { className: 'lanes two' }, el('div', { className: 'rows' }, ...cards), list))];
 }
+/* 청소 배정의 예시 구역: 25명 기준, 한 구역에 4명까지. 구역이 하나도 없을 때만 넣는 단추가 보인다 */
+const SAMPLE = [['교실 바닥 쓸기', '책상 사이와 사물함 앞 쓸기', 4], ['교실 바닥 닦기', '쓸고 난 자리를 대걸레로 닦기', 4], ['책상 정리', '책상과 의자 줄 맞추기, 교탁 정리', 3], ['칠판', '칠판과 칠판 받침 닦기', 2],
+  ['사물함·게시판', '사물함 위 먼지 닦기, 게시판 정리', 2], ['복도', '교실 앞 복도 쓸고 닦기', 4], ['쓰레기 분리배출', '쓰레기통 비우기, 재활용품 나누기', 3], ['청소 도구 정리', '대걸레 빨아 널기, 청소함 정리', 3]];
+const sampleBtn = () => {
+  const b = keyed(btn('', () => {
+    if (!cur().clean.items.length) actBack('clean', `예시 구역 ${SAMPLE.length}곳을 넣었습니다.`, c => { c.clean.items = SAMPLE.map(([name, desc, n]) => ({ id: newId(), name, desc, n })); });
+  }, 'sample'), 'sample');
+  b.append(el('b', { textContent: '예시 배정' }), el('span', { textContent: '25명 기준\n(수정 가능)' }));
+  return b;
+};
 /* 표를 채우듯 위에서 아래로: 넣은 항목 → 새로 넣을 줄 → 인원 확인과 [설정 마치고 배정하기] */
 function setBox(c, k, finish) {
   const K = KIND[k], err = el('p', { className: 'err' });
@@ -2203,7 +2221,7 @@ function setBox(c, k, finish) {
     /* 방금 넣은 줄이 아래에 붙은 입력 줄 바로 위에 보이게 한다 */
     [...document.querySelectorAll('.set>.item')].pop().scrollIntoView({ block: 'nearest' });
   };
-  return el('section', { className: 'set' }, resHead(`1. ${K.pick} 설정`, keptBtn(c, k)),
+  return el('section', { className: 'set' }, resHead(`1. ${K.pick} 설정`, el('div', { className: 'bar side' }, k === 'clean' && !rows.length ? sampleBtn() : '', keptBtn(c, k))),
     el('div', { className: 'item tops' }, ...[K.pick, K.desc, '인원', ''].map(t => el('span', { textContent: t }))),
     ...rows, el('div', { className: 'foot' }, form, err, el('div', { className: 'fin' }, sum, fin)));
 }
