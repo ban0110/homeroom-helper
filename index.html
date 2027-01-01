@@ -2394,7 +2394,7 @@ function seatPaper(c, land) {
   /* 줄 수가 적어 앞뒤로 길면 앞뒤 사이를 좁힌다 */
   const n = v.rows.length, deep = p.bottom - p.top - 21, gapY = Math.min(3, deep / n * .15);
   const gaps = v.cols.slice(1).reduce((a, _, i) => a + (pair && i % 2 === 1 ? aisle : near), 0);
-  const cw = Math.min(42, (p.right - p.left - 26 - gaps) / cols), rh = Math.min(26, (deep - gapY * (n - 1)) / n);
+  const cw = Math.min(42, (p.right - p.left - (showWall ? 26 : 0) - gaps) / cols), rh = Math.min(26, (deep - gapY * (n - 1)) / n);
   const x0 = (p.left + p.right - cw * cols - gaps) / 2, tall = v.rows.length * (rh + gapY) - gapY + 21;
   let y = p.top + (p.bottom - p.top - tall) / 3;
   const y0 = y, wide = cw * cols + gaps;
@@ -2425,7 +2425,7 @@ function seatPaper(c, land) {
     });
     y += rh + gapY;
   }
-  wallsOf(c, v).forEach((doors, i) => paperWall(g, i ? x0 + cw * cols + gaps + 4 : x0 - 13, y0, tall, doors));
+  if (showWall) wallsOf(c, v).forEach((doors, i) => paperWall(g, i ? x0 + cw * cols + gaps + 4 : x0 - 13, y0, tall, doors));
   return [p.cv];
 }
 function tablePapers(c, k, land) {
@@ -2522,6 +2522,8 @@ addEventListener('beforeprint', () => {
   if (tab !== 'base' && document.querySelector('#page [data-k="out"]') && !(c?.[k]?.items && !c[k].items.length)) fillPrint(papersOf(k, land), land);
   else $('print').replaceChildren(el('p', { textContent: '이 화면에는 인쇄할 결과가 없습니다. 결과가 있는 화면에서 [인쇄·저장]을 누르세요.' }));
 });
+/* 자리 배정을 인쇄할 때 문과 창문을 그릴지. 기본은 그리지 않고, 고른 것은 프로그램을 닫을 때까지만 남는다 */
+let showWall = false;
 function output(k) {
   const c = cur(), left = k === 'solo' ? 0 : unplaced(c, k).length;
   if (k !== 'solo' && (!c.students.length || (k !== 'seat' && !c[k].items.length))) { toast(blocked(c, k)); return; }
@@ -2533,12 +2535,14 @@ function output(k) {
     paper.replaceChildren(...papers.map((cv, i) => el('img', { src: cv.toDataURL('image/png'), alt: `미리보기 ${i + 1}쪽` })));
   };
   const way = choice('종이 방향', db.opts.land ? 'l' : 'p', [['p', '세로'], ['l', '가로']], v => { db.opts.land = v === 'l'; save(); show(); }, 'land');
+  const wallChk = keyed(el('input', { type: 'checkbox', checked: showWall }), 'wall');
+  wallChk.onchange = () => { showWall = wallChk.checked; show(); };
   const f = tagFields(c, stamp, isFree(c, k), () => show()), when = el('div', { className: 'bar' }, ...f.picks);
   /* 자유 기입 칸에서 Enter를 눌러도 창이 닫히지 않게 한다 */
   f.memo.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); e.target.blur(); } };
   const run = fn => async () => { try { await fn(); } catch (e) { toast('저장하거나 인쇄하지 못했습니다. 다시 해 주세요.'); } };
   show();
-  const tools = el('div', { className: 'bar' }, f.memo, way,
+  const tools = el('div', { className: 'bar' }, f.memo, way, k === 'seat' ? el('label', { className: 'chk' }, wallChk, '문·창문 표시') : '',
     btn('인쇄', run(async () => { await preparePrint(papers, db.opts.land); printing = true; try { print(); } finally { printing = false; } }), 'main'),
     btn('이미지로 저장', run(async () => { for (const [i, cv] of papers.entries()) saveBlob(await toBlob(cv, 'image/png'), name() + (papers.length > 1 ? ` ${i + 1}쪽` : '') + '.png'); toast('이미지를 다운로드 폴더에 저장합니다.'); })),
     btn('PDF로 저장', run(async () => { saveBlob(await makePdf(papers, db.opts.land), name() + '.pdf'); toast('PDF를 다운로드 폴더에 저장합니다.'); })));
